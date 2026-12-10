@@ -81,12 +81,12 @@ function escapeHtml(value: string) {
   return String(value).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 }
 
-/** Returns whether Resend accepted the email. Never throws. */
-async function sendWelcomeEmail(p: { to: string; firstName: string; schoolName: string; tempPassword: string }): Promise<boolean> {
+/** Reports whether Resend accepted the email and, if not, why. Never throws. */
+async function sendWelcomeEmail(p: { to: string; firstName: string; schoolName: string; tempPassword: string }): Promise<{ sent: boolean; reason?: string }> {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) {
     logger.warn("RESEND_API_KEY not set — onboarding welcome email skipped");
-    return false;
+    return { sent: false, reason: "RESEND_API_KEY is not set on the API server" };
   }
   const loginUrl = `${APP_BASE_URL}/login`;
   try {
@@ -107,13 +107,16 @@ Temporary password: <strong>${escapeHtml(p.tempPassword)}</strong></p>
       }),
     });
     if (!r.ok) {
-      logger.warn({ status: r.status, body: await r.text().catch(() => "") }, "Onboarding welcome email rejected by Resend");
-      return false;
+      const body = await r.text().catch(() => "");
+      logger.warn({ status: r.status, body, from: ONBOARDING_FROM }, "Onboarding welcome email rejected by Resend");
+      let detail = body;
+      try { detail = JSON.parse(body)?.message || body; } catch { /* keep raw body */ }
+      return { sent: false, reason: `Resend ${r.status}: ${String(detail).slice(0, 300)} (sender: ${ONBOARDING_FROM})` };
     }
-    return true;
-  } catch (err) {
+    return { sent: true };
+  } catch (err: any) {
     logger.error({ err }, "Failed to send onboarding welcome email");
-    return false;
+    return { sent: false, reason: `Could not reach Resend: ${err?.message ?? "unknown error"}` };
   }
 }
 
@@ -215,7 +218,8 @@ router.post("/onboarding/register", async (req, res) => {
       refundVerificationCharge(paystackReference).catch(() => {});
     }
 
-    const emailSent = await sendWelcomeEmail({ to: adminEmail, firstName: adminFirstName, schoolName, tempPassword });
+    const emailResult = await sendWelcomeEmail({ to: adminEmail, firstName: adminFirstName, schoolName, tempPassword });
+    const emailSent = emailResult.sent;
 
     logger.info({ schoolId: school.id, subdomain, plan, hasCard: !!authorizationCode }, "Tenant trial started");
     // The temp password is only ever delivered by email, never in the response.
@@ -225,6 +229,7 @@ router.post("/onboarding/register", async (req, res) => {
       tenantId: school.id,
       adminEmail,
       emailSent,
+      ...(emailSent ? {} : { emailError: emailResult.reason }),
     });
   } catch (err: any) {
     logger.error({ err }, "Tenant onboarding failed");

@@ -155,6 +155,7 @@ export default function Onboarding() {
       }
       setLoginUrl(data.loginUrl || '/login');
       setEmailSent(data.emailSent !== false);
+      if (data.emailSent === false) console.warn('[onboarding] Welcome email was not sent:', data.emailError || 'unknown reason');
       setStep('success');
     } catch (err: any) {
       setError(err.message || 'Something went wrong. Please try again.');
