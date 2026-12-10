@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import UpgradeLink, { isPlanLimitError } from '../../components/guards/UpgradeLink';
 import { Plus, Search, Trash2, CreditCard as Edit2, Users, Eye } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../context/AuthContext';
@@ -271,6 +272,7 @@ export default function StudentsPage() {
       {error && !showModal && (
         <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl px-4 py-3 mb-4">
           {error}
+          {isPlanLimitError(error) && <div className="mt-1.5"><UpgradeLink /></div>}
         </div>
       )}
 
@@ -364,7 +366,7 @@ export default function StudentsPage() {
 
       <Modal isOpen={showModal} onClose={() => setShowModal(false)} title={editItem ? 'Edit Student' : 'Add Student'} size="lg">
         <div className="space-y-4">
-          {error && <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl px-4 py-3">{error}</div>}
+          {error && <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl px-4 py-3">{error}{isPlanLimitError(error) && <div className="mt-1.5"><UpgradeLink /></div>}</div>}
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-sm font-medium text-app-text mb-1">First Name <span className="text-red-500">*</span></label>

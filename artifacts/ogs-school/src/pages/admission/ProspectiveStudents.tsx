@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import UpgradeLink, { isPlanLimitError } from '../../components/guards/UpgradeLink';
 import {
   Search, Plus, Trash2, CreditCard as Edit2, UserPlus, Archive,
   CheckCircle, Clock, Eye, EyeOff, Link2, Copy, Check, Globe,
@@ -1048,7 +1049,7 @@ export default function ProspectiveStudents() {
               <button onClick={()=>setAdmitting(null)} className="p-2 hover:bg-slate-100 rounded-xl text-app-text-muted"><X className="w-4 h-4"/></button>
             </div>
             <div className="p-5 space-y-4">
-              {admitError && <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl px-4 py-3">{admitError}</div>}
+              {admitError && <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl px-4 py-3">{admitError}{isPlanLimitError(admitError) && <div className="mt-1.5"><UpgradeLink /></div>}</div>}
 
               <div className="bg-emerald-50 border border-emerald-100 rounded-xl p-4 flex items-start gap-3">
                 <CheckCircle className="w-5 h-5 text-emerald-600 mt-0.5 shrink-0"/>
