@@ -14,7 +14,7 @@ declare global {
 }
 
 const BILLING_ROLES = new Set(['super_admin', 'admin']);
-const SALES_EMAIL = 'sales@schoolos.app';
+const SALES_EMAIL = 'code@kdsquares.com';
 const CARD_VERIFICATION_AMOUNT_NGN = 100;
 
 function loadPaystackScript(): Promise<void> {
@@ -54,7 +54,7 @@ function TrialExpiredAdmin() {
       await loadPaystackScript();
       const handler = window.PaystackPop!.setup({
         key: platformKey,
-        email: settings.email || 'billing@schoolos.app',
+        email: settings.email || 'code@kdsquares.com',
         amount: price * 100,
         currency: 'NGN',
         channels: ['card'],

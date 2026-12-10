@@ -64,16 +64,16 @@ function Sidebar() {
         <div className="pb-6 border-b border-slate-200">
           <h4 className="font-semibold text-slate-800 text-sm">Questions about plans?</h4>
           <p className="text-sm text-slate-500 mt-1">Talk to our team before you subscribe.</p>
-          <a href="mailto:sales@schoolos.app" className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-indigo mt-2 hover:underline">
-            <Mail className="w-3.5 h-3.5" /> sales@schoolos.app
+          <a href="mailto:code@kdsquares.com" className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-indigo mt-2 hover:underline">
+            <Mail className="w-3.5 h-3.5" /> code@kdsquares.com
           </a>
         </div>
 
         <div className="pb-6 border-b border-slate-200">
           <h4 className="font-semibold text-slate-800 text-sm">Need a hand onboarding?</h4>
           <p className="text-sm text-slate-500 mt-1">Our team can help you get set up.</p>
-          <a href="mailto:support@schoolos.app" className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-indigo mt-2 hover:underline">
-            <MessageCircle className="w-3.5 h-3.5" /> support@schoolos.app
+          <a href="mailto:code@kdsquares.com" className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-indigo mt-2 hover:underline">
+            <MessageCircle className="w-3.5 h-3.5" /> code@kdsquares.com
           </a>
         </div>
       </div>

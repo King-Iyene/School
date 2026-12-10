@@ -163,7 +163,7 @@ async function chargePlan(tenantId: string, planTier: PlanTier, email: string) {
       headers: { Authorization: `Bearer ${paystackSecretKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({
         authorization_code: tenant.paystack_authorization_code,
-        email: email || "billing@schoolos.app",
+        email: email || "code@kdsquares.com",
         amount: PLAN_PRICES_NGN[planTier] * 100,
       }),
     });
