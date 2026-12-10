@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import UpgradeLink, { isPlanLimitError } from '../../components/guards/UpgradeLink';
 import { UserPlus, Eye, EyeOff, Search, User, Check } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { logActivity } from '../../lib/activityLog';
@@ -402,7 +403,7 @@ export default function StudentAdmission() {
         <h1 className="text-2xl font-bold text-app-text">Student Admission</h1>
       </div>
 
-      {saveError && <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl px-4 py-3 mb-2">{saveError}</div>}
+      {saveError && <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl px-4 py-3 mb-2">{saveError}{isPlanLimitError(saveError) && <div className="mt-1.5"><UpgradeLink /></div>}</div>}
       {parentEmailWarning && <div className="bg-amber-50 border border-amber-200 text-amber-700 text-sm rounded-xl px-4 py-3 mb-2">{parentEmailWarning}</div>}
       {successAdmissionNumber && (
         <div className="mb-6 bg-emerald-50 border border-emerald-200 rounded-xl px-5 py-4">

@@ -1,6 +1,8 @@
 import { ReactNode } from 'react';
 import { Lock, Sparkles } from 'lucide-react';
 import { useTenantSettings } from '../../context/TenantContext';
+import { useAuth } from '../../context/AuthContext';
+import { navigate } from '../hooks/useLocation';
 import type { PlanTier } from '../../lib/types';
 import {
   Feature,
@@ -10,10 +12,7 @@ import {
   isFeatureEnabledForPlan,
 } from '../../lib/planFeatures';
 
-// No self-service in-app upgrade flow exists yet -- plan changes are made by
-// the platform owner from /saas-admin, which a regular tenant admin can't
-// reach. Point them at sales instead of a dead-end redirect.
-const SALES_EMAIL = 'sales@schoolos.app';
+const BILLING_ROLES = new Set(['super_admin', 'admin']);
 
 interface FeatureGuardProps {
   /** Gate on a specific feature flag (preferred — maps to its minimum plan automatically). */
@@ -32,7 +31,9 @@ interface FeatureGuardProps {
  */
 export function FeatureGuard({ feature, plan, children, silent = false }: FeatureGuardProps) {
   const { tenant } = useTenantSettings();
+  const { profile } = useAuth();
   const currentPlan = tenant?.plan_tier;
+  const canUpgrade = !!profile && BILLING_ROLES.has(profile.role);
 
   const allowed = feature
     ? isFeatureEnabledForPlan(currentPlan, feature)
@@ -56,13 +57,17 @@ export function FeatureGuard({ feature, plan, children, silent = false }: Featur
           This module is only available on the <span className="font-semibold text-app-text">{PLAN_LABELS[requiredPlan]}</span> plan
           {currentPlan && <> — you're currently on <span className="font-semibold">{PLAN_LABELS[currentPlan]}</span></>}.
         </p>
-        <a
-          href={`mailto:${SALES_EMAIL}?subject=${encodeURIComponent(`Upgrade to ${PLAN_LABELS[requiredPlan]}`)}`}
-          className="inline-flex items-center gap-2 px-5 py-2.5 bg-app-primary hover:opacity-90 text-white text-sm font-semibold rounded-xl transition-colors"
-        >
-          <Sparkles className="w-4 h-4" />
-          Contact Us to Upgrade
-        </a>
+        {canUpgrade ? (
+          <button
+            onClick={() => navigate('/billing')}
+            className="inline-flex items-center gap-2 px-5 py-2.5 bg-app-primary hover:opacity-90 text-white text-sm font-semibold rounded-xl transition-colors"
+          >
+            <Sparkles className="w-4 h-4" />
+            Upgrade to {PLAN_LABELS[requiredPlan]}
+          </button>
+        ) : (
+          <p className="text-sm text-app-text-muted">Ask your school administrator to upgrade the plan.</p>
+        )}
       </div>
     </div>
   );

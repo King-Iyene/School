@@ -1,5 +1,6 @@
 import { Router, type Request, type Response, type NextFunction } from "express";
 import { logger } from "../lib/logger";
+import { fetchPaystackVerification, paystackVerifyFailureReason } from "../lib/paystackVerify";
 import { supabaseAdmin } from "../lib/supabaseAdmin";
 
 const router = Router();
@@ -12,6 +13,14 @@ const PLAN_PRICES_NGN: Record<PlanTier, number> = {
   premium: 45000,
   enterprise: 120000,
 };
+// Keep in sync with artifacts/ogs-school/src/lib/planFeatures.ts. tenants.student_limit
+// is what the DB trigger enforces, so it must move whenever plan_tier does.
+const PLAN_STUDENT_LIMITS: Record<PlanTier, number | null> = {
+  starter: 250,
+  premium: 1000,
+  enterprise: null,
+};
+
 function planRank(plan: string): number {
   return PLAN_ORDER.indexOf(plan as PlanTier);
 }
@@ -99,12 +108,9 @@ async function verifyPaystackTransaction(reference: string, minAmountNgn: number
   if (!secretKey) {
     return { ok: false as const, reason: "PAYSTACK_SECRET_KEY not configured on the server" };
   }
-  const res = await fetch(`https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`, {
-    headers: { Authorization: `Bearer ${secretKey}` },
-  });
-  const data = (await res.json()) as any;
+  const { res, data } = await fetchPaystackVerification(reference, secretKey);
   if (!res.ok || data?.data?.status !== "success") {
-    return { ok: false as const, reason: data?.message || "Card could not be verified" };
+    return { ok: false as const, reason: paystackVerifyFailureReason(res, data) };
   }
   const paidAmountNgn = (data.data.amount ?? 0) / 100;
   if (paidAmountNgn < minAmountNgn) {
@@ -224,7 +230,7 @@ router.post("/billing/change-plan", requireBillingAdmin, async (req, res) => {
   if (isTrial || isUpgrade) {
     const { error: updateErr } = await supabaseAdmin
       .from("tenants")
-      .update({ plan_tier: newPlanTier, pending_plan_tier: null })
+      .update({ plan_tier: newPlanTier, student_limit: PLAN_STUDENT_LIMITS[newPlanTier as PlanTier], pending_plan_tier: null })
       .eq("id", schoolId);
     if (updateErr) {
       logger.error({ err: updateErr, schoolId, newPlanTier }, "change-plan: tenants update failed");
@@ -496,6 +502,9 @@ router.post("/billing/run-cycle", async (req, res) => {
         .from("tenants")
         .update({
           plan_tier: planForThisCycle,
+          ...(planForThisCycle !== tenant.plan_tier
+            ? { student_limit: PLAN_STUDENT_LIMITS[planForThisCycle as PlanTier] }
+            : {}),
           pending_plan_tier: null,
           status: "active",
           next_billing_at: new Date(now.getTime() + BILLING_PERIOD_DAYS * 24 * 60 * 60 * 1000).toISOString(),
