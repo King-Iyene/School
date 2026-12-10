@@ -73,6 +73,50 @@ async function refundVerificationCharge(reference: string) {
   }
 }
 
+const APP_BASE_URL = (process.env.APP_BASE_URL || "https://loop.kdsquares.com").replace(/\/$/, "");
+// Must be an address on a domain verified in Resend, or delivery is rejected.
+const ONBOARDING_FROM = process.env.ONBOARDING_FROM_EMAIL || "Loop <admissions@okrikagrammarschool.org>";
+
+function escapeHtml(value: string) {
+  return String(value).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
+}
+
+/** Returns whether Resend accepted the email. Never throws. */
+async function sendWelcomeEmail(p: { to: string; firstName: string; schoolName: string; tempPassword: string }): Promise<boolean> {
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey) {
+    logger.warn("RESEND_API_KEY not set — onboarding welcome email skipped");
+    return false;
+  }
+  const loginUrl = `${APP_BASE_URL}/login`;
+  try {
+    const r = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        from: ONBOARDING_FROM,
+        to: [p.to],
+        subject: `Your ${p.schoolName.replace(/[\r\n]+/g, " ")} portal login details`,
+        html: `<p>Hi ${escapeHtml(p.firstName)},</p>
+<p>Your school portal for <strong>${escapeHtml(p.schoolName)}</strong> is ready — your 14-day free trial has started.</p>
+<p><strong>Your login details</strong><br/>
+Sign in at: <a href="${loginUrl}">${loginUrl}</a><br/>
+Email: ${escapeHtml(p.to)}<br/>
+Temporary password: <strong>${escapeHtml(p.tempPassword)}</strong></p>
+<p>You'll be asked to change this password after you first sign in. You can cancel any time before your trial ends with no charge.</p>`,
+      }),
+    });
+    if (!r.ok) {
+      logger.warn({ status: r.status, body: await r.text().catch(() => "") }, "Onboarding welcome email rejected by Resend");
+      return false;
+    }
+    return true;
+  } catch (err) {
+    logger.error({ err }, "Failed to send onboarding welcome email");
+    return false;
+  }
+}
+
 router.post("/onboarding/register", async (req, res) => {
   const {
     schoolName, subdomain, adminFirstName, adminLastName, adminEmail, plan, paystackReference,
@@ -171,43 +215,16 @@ router.post("/onboarding/register", async (req, res) => {
       refundVerificationCharge(paystackReference).catch(() => {});
     }
 
-    const apiKey = process.env.RESEND_API_KEY;
-    if (apiKey) {
-      // resend.dev is Resend's shared, unverified-domain sender -- it only
-      // delivers to the email address that owns this Resend account, so
-      // this will silently fail (a real, logged failure) for any other
-      // adminEmail until a real domain is verified with Resend and this
-      // "from" address is updated to use it.
-      fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          from: "SchoolOS <onboarding@resend.dev>",
-          to: [adminEmail],
-          subject: `${schoolName} portal is ready`,
-          html: `<p>Hi ${adminFirstName},</p><p>Your school portal for <strong>${schoolName}</strong> is ready — your 14-day free trial has started.</p><p>Sign in with:</p><p>Email: ${adminEmail}<br/>Temporary password: <strong>${tempPassword}</strong></p><p>Please change your password after first login. You can cancel any time before your trial ends with no charge.</p>`,
-        }),
-      })
-        .then(async (r) => {
-          if (!r.ok) {
-            logger.warn({ status: r.status, body: await r.text().catch(() => "") }, "Onboarding welcome email rejected by Resend");
-          }
-        })
-        .catch(err => logger.error({ err }, "Failed to send onboarding welcome email"));
-    } else {
-      logger.warn("RESEND_API_KEY not set — onboarding welcome email skipped");
-    }
+    const emailSent = await sendWelcomeEmail({ to: adminEmail, firstName: adminFirstName, schoolName, tempPassword });
 
     logger.info({ schoolId: school.id, subdomain, plan, hasCard: !!authorizationCode }, "Tenant trial started");
-    // Always return the temp password directly — the welcome email is a
-    // best-effort convenience (needs RESEND_API_KEY configured), never the
-    // only place the admin can see the credential they need to log in.
+    // The temp password is only ever delivered by email, never in the response.
     return res.status(200).json({
       ok: true,
       loginUrl: "/login",
       tenantId: school.id,
       adminEmail,
-      tempPassword,
+      emailSent,
     });
   } catch (err: any) {
     logger.error({ err }, "Tenant onboarding failed");
