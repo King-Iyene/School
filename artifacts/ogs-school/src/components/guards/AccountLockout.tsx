@@ -54,7 +54,7 @@ function TrialExpiredAdmin() {
       await loadPaystackScript();
       const handler = window.PaystackPop!.setup({
         key: platformKey,
-        email: settings.email || 'billing@schoolos.app',
+        email: settings.email || 'code@kdsquares.com',
         amount: price * 100,
         currency: 'NGN',
         channels: ['card'],
