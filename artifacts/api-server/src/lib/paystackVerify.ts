@@ -1,0 +1,39 @@
+import { logger } from "./logger";
+
+const NOT_FOUND_RETRIES = 3;
+const NOT_FOUND_DELAY_MS = 1500;
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * GET /transaction/verify/:reference, retrying briefly on "not found" (Paystack can
+ * lag a moment behind the inline popup's callback). A persistent not-found almost
+ * always means PAYSTACK_SECRET_KEY belongs to a different account or mode (test vs
+ * live) than the public key the browser used, so that is logged for diagnosis.
+ */
+export async function fetchPaystackVerification(reference: string, secretKey: string) {
+  let res!: Response;
+  let data: any;
+  for (let attempt = 0; attempt <= NOT_FOUND_RETRIES; attempt++) {
+    res = await fetch(`https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`, {
+      headers: { Authorization: `Bearer ${secretKey}` },
+    });
+    data = await res.json().catch(() => ({}));
+    if (res.status !== 404 || attempt === NOT_FOUND_RETRIES) break;
+    await sleep(NOT_FOUND_DELAY_MS);
+  }
+  if (res.status === 404) {
+    logger.error(
+      { reference, serverKeyMode: secretKey.startsWith("sk_live") ? "live" : secretKey.startsWith("sk_test") ? "test" : "unknown" },
+      "Paystack verify: reference not found — check PAYSTACK_SECRET_KEY matches the account/mode of VITE_PLATFORM_PAYSTACK_PUBLIC_KEY",
+    );
+  }
+  return { res, data };
+}
+
+export function paystackVerifyFailureReason(res: Response, data: any): string {
+  if (res.status === 404) {
+    return "We couldn't confirm your payment with the payment provider. If your card was charged, please contact support; otherwise try again.";
+  }
+  return data?.message || "Card could not be verified";
+}

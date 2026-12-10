@@ -1,5 +1,6 @@
 import { Router, type Request, type Response, type NextFunction } from "express";
 import { logger } from "../lib/logger";
+import { fetchPaystackVerification, paystackVerifyFailureReason } from "../lib/paystackVerify";
 import { supabaseAdmin } from "../lib/supabaseAdmin";
 
 const router = Router();
@@ -107,12 +108,9 @@ async function verifyPaystackTransaction(reference: string, minAmountNgn: number
   if (!secretKey) {
     return { ok: false as const, reason: "PAYSTACK_SECRET_KEY not configured on the server" };
   }
-  const res = await fetch(`https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`, {
-    headers: { Authorization: `Bearer ${secretKey}` },
-  });
-  const data = (await res.json()) as any;
+  const { res, data } = await fetchPaystackVerification(reference, secretKey);
   if (!res.ok || data?.data?.status !== "success") {
-    return { ok: false as const, reason: data?.message || "Card could not be verified" };
+    return { ok: false as const, reason: paystackVerifyFailureReason(res, data) };
   }
   const paidAmountNgn = (data.data.amount ?? 0) / 100;
   if (paidAmountNgn < minAmountNgn) {
