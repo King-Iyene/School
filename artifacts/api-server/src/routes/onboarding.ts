@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { randomBytes } from "crypto";
 import { logger } from "../lib/logger";
-import { fetchPaystackVerification, paystackVerifyFailureReason, paystackKeyMode } from "../lib/paystackVerify";
+import { fetchPaystackVerification, paystackVerifyFailureReason, paystackKeyMode, isPaystackNotFound } from "../lib/paystackVerify";
 import { supabaseAdmin } from "../lib/supabaseAdmin";
 
 const router = Router();
@@ -39,7 +39,7 @@ async function verifyPaystackTransaction(reference: string, minAmountNgn: number
     return {
       ok: false as const,
       reason: paystackVerifyFailureReason(res, data),
-      serverKeyMode: res.status === 404 ? paystackKeyMode(secretKey) : undefined,
+      serverKeyMode: isPaystackNotFound(res, data) ? paystackKeyMode(secretKey) : undefined,
     };
   }
   const paidAmountNgn = (data.data.amount ?? 0) / 100;
