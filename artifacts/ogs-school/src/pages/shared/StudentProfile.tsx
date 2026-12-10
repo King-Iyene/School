@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, User, BookOpen, UserCheck, DollarSign, AlertTriangle, Building2, History, ShoppingBag, GraduationCap, Phone, Mail, MapPin, Calendar, Users, Award, Printer, CreditCard as Edit2, Save, Trash2, FileText, ChevronRight, CheckCircle2, XCircle, Home, Moon } from 'lucide-react';
+import { ArrowLeft, User, BookOpen, UserCheck, DollarSign, AlertTriangle, Building2, History, ShoppingBag, GraduationCap, Phone, Mail, MapPin, Calendar, Users, Award, Printer, CreditCard as Edit2, Save, Trash2, FileText, ChevronRight, CheckCircle2, XCircle, Home, Moon, Archive, ArchiveRestore } from 'lucide-react';
 
 function StudentTypeBadge({ type }: { type?: string | null }) {
   if (!type) return null;
@@ -12,7 +12,8 @@ function StudentTypeBadge({ type }: { type?: string | null }) {
   );
 }
 import { supabase } from '../../lib/supabase';
-import { actionLabel, logActivity } from '../../lib/activityLog';
+import { actionLabel, logActivity, diffFields, detailSummary, STUDENT_FIELD_LABELS } from '../../lib/activityLog';
+import { cache } from '../../utils/cache';
 import { getOverallRemark as overallRemark } from '../../lib/grading';
 import { useAuth } from '../../context/AuthContext';
 import { navigate, getSearchParams } from '../../components/hooks/useLocation';
@@ -91,6 +92,8 @@ export default function StudentProfile() {
   const role = viewer?.role ?? 'teacher';
   const isAdmin = role === 'super_admin' || role === 'admin' || role === 'principal';
   const isSecurity = role === 'security_officer' || role === 'Security Officer';
+  // Archiving is limited to admins, super admins and the student's form master
+  const isArchiveAdmin = role === 'super_admin' || role === 'admin';
 
   const [tab, setTab] = useState('bio');
   const [student, setStudent] = useState<any>(null);
@@ -122,6 +125,7 @@ export default function StudentProfile() {
   const [saving, setSaving] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [archiving, setArchiving] = useState(false);
   const [editForm, setEditForm] = useState<any>({});
   const [classList, setClassList] = useState<any[]>([]);
   const [tabLoaded, setTabLoaded] = useState<Record<string, boolean>>({});
@@ -263,11 +267,34 @@ export default function StudentProfile() {
           });
         }
       }
-      await supabase.from('students').delete().eq('id', studentId);
+      const { error: delError } = await supabase.from('students').delete().eq('id', studentId);
+      if (delError) throw delError;
+      cache.invalidate('students_');
+      const className = (enrollment?.classes as any)?.name ?? (enrollment?.classes as any)?.level ?? '';
       logActivity(viewer, {
         action: 'student.deleted',
         entityType: 'student',
-        details: { name: `${student?.first_name ?? ''} ${student?.last_name ?? ''}`.trim(), admission_number: student?.admission_number ?? '' },
+        entityId: studentId,
+        studentId,
+        details: {
+          name: `${student?.first_name ?? ''} ${student?.last_name ?? ''}`.trim(),
+          admission_number: student?.admission_number ?? '',
+          class: className,
+          // Full copy of the record as it was, so the log still shows exactly who was deleted
+          snapshot: {
+            'First name': student?.first_name ?? '',
+            'Last name': student?.last_name ?? '',
+            'Admission no.': student?.admission_number ?? '',
+            'Class': className,
+            'Gender': student?.gender ?? '',
+            'Date of birth': student?.date_of_birth ?? '',
+            'Email': student?.email ?? '',
+            'Phone': student?.phone ?? '',
+            'Address': student?.address ?? '',
+            'Guardian': student?.guardian_name ?? '',
+            'Status': student?.status ?? '',
+          },
+        },
       });
       navigate('/students');
     } catch (err: any) {
@@ -275,6 +302,36 @@ export default function StudentProfile() {
     } finally {
       setDeleting(false);
       setShowDeleteModal(false);
+    }
+  }
+
+  async function handleToggleArchive() {
+    const archive = !student?.archived_at;
+    const name = `${student?.first_name ?? ''} ${student?.last_name ?? ''}`.trim();
+    const msg = archive
+      ? `Archive ${name}? They stay in the student list marked as archived, and you can unarchive them at any time.`
+      : `Unarchive ${name}?`;
+    if (!confirm(msg)) return;
+    setArchiving(true);
+    try {
+      const { error } = await supabase.rpc('set_student_archived', { p_student_id: studentId, p_archived: archive });
+      if (error) {
+        const missing = error.code === 'PGRST202' || error.code === '42883' || /set_student_archived/.test(error.message);
+        throw new Error(missing ? "Archiving isn't available yet — a database update is pending. Ask your administrator to run the latest database migration." : error.message);
+      }
+      cache.invalidate('students_');
+      setStudent({ ...student, archived_at: archive ? new Date().toISOString() : null });
+      logActivity(viewer, {
+        action: archive ? 'student.archived' : 'student.unarchived',
+        entityType: 'student',
+        entityId: studentId,
+        studentId,
+        details: { name, admission_number: student?.admission_number ?? '' },
+      });
+    } catch (err: any) {
+      alert(err.message);
+    } finally {
+      setArchiving(false);
     }
   }
 
@@ -298,6 +355,18 @@ export default function StudentProfile() {
   async function handleSaveProfile() {
     setSaving(true);
     try {
+      // Snapshot of the record before the edit, used to log exactly what changed
+      const classNameOf = (id?: string | null) => {
+        const c = classList.find(x => x.id === id);
+        return c ? (c.name || `${c.level ?? ''}${c.section ?? ''}`) : '';
+      };
+      const beforeVals: Record<string, unknown> = {
+        first_name: student.first_name, last_name: student.last_name, email: student.email,
+        phone: student.phone, address: student.address, gender: student.gender,
+        date_of_birth: student.date_of_birth, blood_group: student.blood_group,
+        state_of_origin: student.state_of_origin, lga: student.lga,
+        class: (enrollment?.classes as any)?.name ?? classNameOf(enrollment?.class_id),
+      };
       const updateData: any = {
         phone: editForm.phone,
         address: editForm.address,
@@ -384,6 +453,24 @@ export default function StudentProfile() {
         }
       }
       
+      const afterVals: Record<string, unknown> = { ...updateData };
+      if (isAdmin) afterVals.class = classNameOf(editForm.class_id);
+      const changes = diffFields(beforeVals, afterVals, STUDENT_FIELD_LABELS);
+      if (changes.length > 0) {
+        logActivity(viewer, {
+          action: 'student.updated',
+          entityType: 'student',
+          entityId: studentId,
+          studentId,
+          details: {
+            name: `${updateData.first_name ?? student.first_name ?? ''} ${updateData.last_name ?? student.last_name ?? ''}`.trim(),
+            admission_number: student.admission_number ?? '',
+            changes,
+          },
+        });
+      }
+
+      cache.invalidate('students_');
       setStudent({ ...student, ...updateData });
       setShowEdit(false);
       loadCore(); // Refresh everything
@@ -640,7 +727,7 @@ export default function StudentProfile() {
           at: l.created_at,
           title: actionLabel(l.action),
           by: l.user_name,
-          detail: typeof l.details === 'object' && l.details ? Object.entries(l.details).map(([k, v]) => `${k.replace(/_/g, ' ')}: ${v}`).join(' · ') : '',
+          detail: detailSummary(l.details),
         })),
         ...(promoRes.data ?? []).map((p: any) => ({
           id: `promo-${p.id}`,
@@ -781,6 +868,7 @@ export default function StudentProfile() {
             </div>
             <div className="flex items-center gap-2 pb-1 flex-wrap">
               <span className="bg-emerald-100 text-emerald-700 text-xs font-semibold px-3 py-1.5 rounded-full">{classLabel}</span>
+              {student.archived_at && <span className="bg-amber-100 text-amber-700 text-xs font-semibold px-3 py-1.5 rounded-full flex items-center gap-1"><Archive className="w-3 h-3" /> Archived</span>}
               {isClassTeacher && <span className="bg-blue-100 text-blue-700 text-xs font-semibold px-3 py-1.5 rounded-full flex items-center gap-1"><GraduationCap className="w-3 h-3" /> Form Master</span>}
               {!isAdmin && !isClassTeacher && role === 'teacher' && <span className="bg-slate-100 text-app-text-muted text-xs font-semibold px-3 py-1.5 rounded-full">Subject Teacher View</span>}
               {(isAdmin || viewer?.id === studentId) && (
@@ -791,6 +879,12 @@ export default function StudentProfile() {
               {isAdmin && (
                 <button onClick={() => setShowDeleteModal(true)} className="flex items-center gap-1.5 bg-red-500 hover:bg-red-600 text-white text-xs font-semibold px-3 py-1.5 rounded-full transition-colors">
                   <Trash2 className="w-3 h-3" /> Delete
+                </button>
+              )}
+              {(isArchiveAdmin || isClassTeacher) && student._from_students_table && (
+                <button onClick={handleToggleArchive} disabled={archiving} className="flex items-center gap-1.5 bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold px-3 py-1.5 rounded-full transition-colors disabled:opacity-50">
+                  {student.archived_at ? <ArchiveRestore className="w-3 h-3" /> : <Archive className="w-3 h-3" />}
+                  {archiving ? 'Working...' : student.archived_at ? 'Unarchive' : 'Archive'}
                 </button>
               )}
               {(isAdmin || isClassTeacher) && (

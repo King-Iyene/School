@@ -75,6 +75,29 @@ function daysUntil(iso: string | null) {
   return Math.ceil((new Date(iso).getTime() - Date.now()) / 86400000);
 }
 
+function CardTile({ card, loading }: { card: SavedCard | null; loading: boolean }) {
+  return (
+    <div className="flex items-center gap-4 rounded-xl border border-app-border bg-app-surface-alt px-4 py-3 mb-3">
+      <div className="w-10 h-10 rounded-lg bg-app-surface border border-app-border flex items-center justify-center flex-shrink-0">
+        <CreditCard className="w-5 h-5 text-app-text-muted" />
+      </div>
+      {loading ? (
+        <Loader2 className="w-4 h-4 animate-spin text-app-text-muted" />
+      ) : card ? (
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-app-text">{cardBrandLabel(card.brand)} •••• {card.last4 ?? '••••'}</p>
+          <p className={`text-xs ${isCardExpired(card) ? 'text-red-600 font-medium' : 'text-app-text-muted'}`}>
+            {card.expMonth && card.expYear ? `${isCardExpired(card) ? 'Expired' : 'Expires'} ${card.expMonth}/${String(card.expYear).slice(-2)}` : 'Expiry unavailable'}
+            {card.bank ? ` · ${card.bank}` : ''}
+          </p>
+        </div>
+      ) : (
+        <p className="text-sm text-app-text">Card on file</p>
+      )}
+    </div>
+  );
+}
+
 export default function Billing() {
   const { tenant, settings, refresh } = useTenantSettings();
   const [events, setEvents] = useState<BillingEvent[]>([]);
@@ -82,8 +105,10 @@ export default function Billing() {
   const [busyPlan, setBusyPlan] = useState<PlanTier | null>(null);
   const [cardBusy, setCardBusy] = useState(false);
   const [card, setCard] = useState<SavedCard | null>(null);
+  const [secondaryCard, setSecondaryCard] = useState<SavedCard | null>(null);
+  const [hasSecondary, setHasSecondary] = useState(false);
   const [cardLoading, setCardLoading] = useState(true);
-  const [confirmRemove, setConfirmRemove] = useState(false);
+  const [confirmRemove, setConfirmRemove] = useState<'primary' | 'secondary' | null>(null);
   const [removeBusy, setRemoveBusy] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
@@ -119,8 +144,12 @@ export default function Billing() {
     try {
       const data = await authedGet('/api/billing/card');
       setCard(data.card ?? null);
+      setHasSecondary(!!data.hasSecondary);
+      setSecondaryCard(data.secondaryCard ?? null);
     } catch {
       setCard(null);
+      setHasSecondary(false);
+      setSecondaryCard(null);
     } finally {
       setCardLoading(false);
     }
@@ -130,15 +159,29 @@ export default function Billing() {
     if (tenant?.id) loadCard();
   }, [tenant?.id, tenant?.paystack_authorization_code]);
 
-  async function removeCard() {
+  async function removeCard(slot: 'primary' | 'secondary') {
     setRemoveBusy(true);
     setMessage(null);
     try {
-      const data = await authedFetch('/api/billing/remove-card', {});
+      const data = await authedFetch('/api/billing/remove-card', { slot });
       setMessage({ type: 'success', text: data.message || 'Card removed.' });
-      setConfirmRemove(false);
-      setCard(null);
+      setConfirmRemove(null);
       await refresh();
+      await loadCard();
+    } catch (err: any) {
+      setMessage({ type: 'error', text: err.message });
+    } finally {
+      setRemoveBusy(false);
+    }
+  }
+
+  async function makePrimary() {
+    setRemoveBusy(true);
+    setMessage(null);
+    try {
+      const data = await authedFetch('/api/billing/set-primary-card', {});
+      setMessage({ type: 'success', text: data.message });
+      await loadCard();
     } catch (err: any) {
       setMessage({ type: 'error', text: err.message });
     } finally {
@@ -174,7 +217,7 @@ export default function Billing() {
     }
   }
 
-  async function updateCard() {
+  async function updateCard(slot: 'primary' | 'secondary' = 'primary') {
     const platformKey = import.meta.env.VITE_PLATFORM_PAYSTACK_PUBLIC_KEY as string | undefined;
     if (!platformKey) {
       setMessage({ type: 'error', text: 'Payments are not configured for this deployment yet. Contact support.' });
@@ -191,7 +234,7 @@ export default function Billing() {
         currency: 'NGN',
         channels: ['card'],
         callback: (response: { reference: string }) => {
-          authedFetch('/api/billing/update-card', { paystackReference: response.reference })
+          authedFetch('/api/billing/update-card', { paystackReference: response.reference, slot })
             .then((data) => {
               setMessage({ type: 'success', text: data.message });
               refresh();
@@ -255,69 +298,88 @@ export default function Billing() {
         </div>
       )}
 
-      {/* Payment method */}
+      {/* Payment methods */}
       <div className="bg-app-surface border border-app-border rounded-2xl p-6 shadow-sm">
-        <h2 className="font-semibold text-app-text flex items-center gap-2 mb-1"><CreditCard className="w-4 h-4" /> Payment Method</h2>
-        <p className="text-sm text-app-text-muted mb-4">{hasCard ? 'This card is charged automatically for your subscription.' : 'No card on file yet.'}</p>
+        <h2 className="font-semibold text-app-text flex items-center gap-2 mb-1"><CreditCard className="w-4 h-4" /> Payment Methods</h2>
+        <p className="text-sm text-app-text-muted mb-5">Your subscription is charged automatically to your primary card.</p>
+
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wide text-app-text-muted mb-2">Primary card</p>
+          {hasCard ? <CardTile card={card} loading={cardLoading} /> : <p className="text-sm text-app-text-muted mb-3">No card on file yet.</p>}
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              onClick={() => updateCard('primary')}
+              disabled={cardBusy || removeBusy}
+              className="px-5 py-2.5 bg-app-primary hover:opacity-90 disabled:opacity-50 text-white text-sm font-semibold rounded-xl transition-colors"
+            >
+              {cardBusy ? 'Opening secure payment…' : hasCard ? 'Update Card' : 'Add Card'}
+            </button>
+            {hasCard && (
+              <button
+                onClick={() => setConfirmRemove('primary')}
+                disabled={cardBusy || removeBusy}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 border border-app-border text-sm font-semibold text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10 disabled:opacity-50 rounded-xl transition-colors"
+              >
+                <Trash2 className="w-4 h-4" /> Remove
+              </button>
+            )}
+          </div>
+        </div>
 
         {hasCard && (
-          <div className="flex items-center gap-4 rounded-xl border border-app-border bg-app-surface-alt px-4 py-3 mb-4">
-            <div className="w-10 h-10 rounded-lg bg-app-surface border border-app-border flex items-center justify-center flex-shrink-0">
-              <CreditCard className="w-5 h-5 text-app-text-muted" />
+          <div className="border-t border-app-border mt-6 pt-5">
+            <p className="text-xs font-semibold uppercase tracking-wide text-app-text-muted mb-1">Backup card</p>
+            <p className="text-xs text-app-text-muted mb-3">Charged automatically if your primary card is declined.</p>
+            {hasSecondary ? <CardTile card={secondaryCard} loading={cardLoading} /> : <p className="text-sm text-app-text-muted mb-3">No backup card added.</p>}
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                onClick={() => updateCard('secondary')}
+                disabled={cardBusy || removeBusy}
+                className="px-5 py-2.5 bg-app-surface border border-app-border hover:border-brand-indigo text-app-text text-sm font-semibold rounded-xl disabled:opacity-50 transition-colors"
+              >
+                {cardBusy ? 'Opening secure payment…' : hasSecondary ? 'Replace Backup' : 'Add Backup Card'}
+              </button>
+              {hasSecondary && (
+                <>
+                  <button
+                    onClick={makePrimary}
+                    disabled={cardBusy || removeBusy}
+                    className="px-4 py-2.5 border border-app-border text-sm font-semibold text-app-text hover:bg-app-surface-alt disabled:opacity-50 rounded-xl transition-colors"
+                  >
+                    Make Primary
+                  </button>
+                  <button
+                    onClick={() => setConfirmRemove('secondary')}
+                    disabled={cardBusy || removeBusy}
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 border border-app-border text-sm font-semibold text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10 disabled:opacity-50 rounded-xl transition-colors"
+                  >
+                    <Trash2 className="w-4 h-4" /> Remove
+                  </button>
+                </>
+              )}
             </div>
-            {cardLoading ? (
-              <Loader2 className="w-4 h-4 animate-spin text-app-text-muted" />
-            ) : card ? (
-              <div className="min-w-0">
-                <p className="text-sm font-semibold text-app-text">
-                  {cardBrandLabel(card.brand)} •••• {card.last4 ?? '••••'}
-                </p>
-                <p className={`text-xs ${isCardExpired(card) ? 'text-red-600 font-medium' : 'text-app-text-muted'}`}>
-                  {card.expMonth && card.expYear ? `${isCardExpired(card) ? 'Expired' : 'Expires'} ${card.expMonth}/${String(card.expYear).slice(-2)}` : 'Expiry unavailable'}
-                  {card.bank ? ` · ${card.bank}` : ''}
-                </p>
-              </div>
-            ) : (
-              <p className="text-sm text-app-text">Card on file</p>
-            )}
           </div>
         )}
 
-        <div className="flex flex-wrap items-center gap-3">
-          <button
-            onClick={updateCard}
-            disabled={cardBusy || removeBusy}
-            className="px-5 py-2.5 bg-app-primary hover:opacity-90 disabled:opacity-50 text-white text-sm font-semibold rounded-xl transition-colors"
-          >
-            {cardBusy ? 'Opening secure payment…' : hasCard ? 'Update Card' : 'Add Card'}
-          </button>
-          {hasCard && !confirmRemove && (
-            <button
-              onClick={() => setConfirmRemove(true)}
-              disabled={cardBusy || removeBusy}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 border border-app-border text-sm font-semibold text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10 disabled:opacity-50 rounded-xl transition-colors"
-            >
-              <Trash2 className="w-4 h-4" /> Remove
-            </button>
-          )}
-        </div>
-
         {hasCard && confirmRemove && (
-          <div className="mt-4 rounded-xl border border-red-200 bg-red-50 dark:bg-red-500/10 dark:border-red-500/30 px-4 py-3">
+          <div className="mt-5 rounded-xl border border-red-200 bg-red-50 dark:bg-red-500/10 dark:border-red-500/30 px-4 py-3">
             <p className="text-sm text-red-700 dark:text-red-300">
-              Remove this card? Without a card on file your subscription can't renew automatically, and your account
-              will be locked if a payment is due.
+              {confirmRemove === 'secondary'
+                ? 'Remove your backup card?'
+                : hasSecondary
+                  ? 'Remove your primary card? Your backup card will become your primary card.'
+                  : "Remove this card? Without a card on file your subscription can't renew automatically, and your account will be locked if a payment is due."}
             </p>
             <div className="flex items-center gap-2 mt-3">
               <button
-                onClick={removeCard}
+                onClick={() => removeCard(confirmRemove)}
                 disabled={removeBusy}
                 className="px-4 py-2 bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white text-sm font-semibold rounded-lg transition-colors"
               >
                 {removeBusy ? 'Removing…' : 'Yes, remove card'}
               </button>
               <button
-                onClick={() => setConfirmRemove(false)}
+                onClick={() => setConfirmRemove(null)}
                 disabled={removeBusy}
                 className="px-4 py-2 border border-app-border text-sm font-semibold text-app-text hover:bg-app-surface-alt rounded-lg transition-colors"
               >

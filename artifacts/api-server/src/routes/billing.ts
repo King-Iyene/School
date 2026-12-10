@@ -121,7 +121,8 @@ async function verifyPaystackTransaction(reference: string, minAmountNgn: number
   if (!authorizationCode || !data.data.authorization?.reusable) {
     return { ok: false as const, reason: "This card cannot be saved for future billing. Please use a different card." };
   }
-  return { ok: true as const, authorizationCode, customerCode };
+  const signature: string | undefined = data.data.authorization?.signature;
+  return { ok: true as const, authorizationCode, customerCode, signature };
 }
 
 /** Best-effort — never blocks the response. */
@@ -143,33 +144,74 @@ async function refundVerificationCharge(reference: string) {
   }
 }
 
-/** Charges a tenant's saved card for one billing period of `planTier`. */
-async function chargePlan(tenantId: string, planTier: PlanTier, email: string) {
-  const paystackSecretKey = process.env.PAYSTACK_SECRET_KEY;
-  if (!supabaseAdmin || !paystackSecretKey) {
-    return { ok: false as const, reason: "Billing is not configured on this server yet" };
-  }
-  const { data: tenant } = await supabaseAdmin
+// Backup-card column comes from 20261210000000_secondary_payment_card.sql; reads
+// tolerate it not being applied yet so billing keeps working without it.
+async function getSecondaryAuthCode(tenantId: string): Promise<string | null> {
+  if (!supabaseAdmin) return null;
+  const { data, error } = await supabaseAdmin
     .from("tenants")
-    .select("paystack_authorization_code")
+    .select("paystack_secondary_authorization_code")
     .eq("id", tenantId)
     .maybeSingle();
-  if (!tenant?.paystack_authorization_code) {
-    return { ok: false as const, reason: "No card on file" };
+  if (error) return null;
+  return (data as any)?.paystack_secondary_authorization_code ?? null;
+}
+
+function isMissingSecondaryColumn(err: any) {
+  return err?.code === "42703" || /paystack_secondary_authorization_code/.test(err?.message ?? "");
+}
+
+async function fetchCustomerAuthorizations(customerCode: string | null): Promise<any[] | null> {
+  const secretKey = process.env.PAYSTACK_SECRET_KEY;
+  if (!secretKey || !customerCode) return null;
+  try {
+    const r = await fetch(`https://api.paystack.co/customer/${encodeURIComponent(customerCode)}`, {
+      headers: { Authorization: `Bearer ${secretKey}` },
+    });
+    const body = (await r.json().catch(() => ({}))) as any;
+    if (!r.ok) return null;
+    return body?.data?.authorizations ?? [];
+  } catch (err) {
+    logger.warn({ err }, "Paystack customer lookup failed");
+    return null;
   }
+}
+
+function formatAuthorization(a: any) {
+  return {
+    brand: a.brand || a.card_type || null,
+    last4: a.last4 || null,
+    expMonth: a.exp_month || null,
+    expYear: a.exp_year || null,
+    bank: a.bank || null,
+  };
+}
+
+function deactivateAuthorization(authorizationCode: string, schoolId: string) {
+  const secretKey = process.env.PAYSTACK_SECRET_KEY;
+  if (!secretKey) return;
+  fetch("https://api.paystack.co/customer/deactivate_authorization", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${secretKey}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ authorization_code: authorizationCode }),
+  }).catch((err) => logger.warn({ err, schoolId }, "Paystack deactivate_authorization failed"));
+}
+
+/** One charge attempt on one saved card; records the billing event either way. */
+async function chargeAuthorization(tenantId: string, planTier: PlanTier, email: string, authorizationCode: string, paystackSecretKey: string) {
   try {
     const chargeRes = await fetch("https://api.paystack.co/transaction/charge_authorization", {
       method: "POST",
       headers: { Authorization: `Bearer ${paystackSecretKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        authorization_code: tenant.paystack_authorization_code,
+        authorization_code: authorizationCode,
         email: email || "code@kdsquares.com",
         amount: PLAN_PRICES_NGN[planTier] * 100,
       }),
     });
     const chargeData = (await chargeRes.json()) as any;
     if (chargeRes.ok && chargeData?.data?.status === "success") {
-      await supabaseAdmin.from("tenant_billing_events").insert({
+      await supabaseAdmin!.from("tenant_billing_events").insert({
         tenant_id: tenantId,
         plan_tier: planTier,
         amount: PLAN_PRICES_NGN[planTier],
@@ -181,7 +223,7 @@ async function chargePlan(tenantId: string, planTier: PlanTier, email: string) {
       return { ok: true as const };
     }
     const reason = chargeData?.data?.gateway_response || chargeData?.message || "Charge declined";
-    await supabaseAdmin.from("tenant_billing_events").insert({
+    await supabaseAdmin!.from("tenant_billing_events").insert({
       tenant_id: tenantId,
       plan_tier: planTier,
       amount: PLAN_PRICES_NGN[planTier],
@@ -195,6 +237,37 @@ async function chargePlan(tenantId: string, planTier: PlanTier, email: string) {
     logger.error({ err, tenantId }, "Plan charge request failed");
     return { ok: false as const, reason: "Could not reach the payment gateway. Please try again." };
   }
+}
+
+/** Charges the primary card for one billing period of `planTier`, falling back to the backup card. */
+async function chargePlan(tenantId: string, planTier: PlanTier, email: string) {
+  const paystackSecretKey = process.env.PAYSTACK_SECRET_KEY;
+  if (!supabaseAdmin || !paystackSecretKey) {
+    return { ok: false as const, reason: "Billing is not configured on this server yet" };
+  }
+  const { data: tenant } = await supabaseAdmin
+    .from("tenants")
+    .select("paystack_authorization_code")
+    .eq("id", tenantId)
+    .maybeSingle();
+  const primary = tenant?.paystack_authorization_code;
+  if (!primary) {
+    return { ok: false as const, reason: "No card on file" };
+  }
+
+  const result = await chargeAuthorization(tenantId, planTier, email, primary, paystackSecretKey);
+  if (result.ok) return result;
+
+  const secondary = await getSecondaryAuthCode(tenantId);
+  if (!secondary) return result;
+  const fallback = await chargeAuthorization(tenantId, planTier, email, secondary, paystackSecretKey);
+  if (!fallback.ok) return result; // report the primary card's decline reason
+  // The backup worked: make it the primary so later renewals use the card that works.
+  await supabaseAdmin
+    .from("tenants")
+    .update({ paystack_authorization_code: secondary, paystack_secondary_authorization_code: primary })
+    .eq("id", tenantId);
+  return fallback;
 }
 
 /**
@@ -268,13 +341,46 @@ router.post("/billing/change-plan", requireBillingAdmin, async (req, res) => {
  */
 router.post("/billing/update-card", requireBillingAdmin, async (req, res) => {
   const schoolId = (req as AuthedRequest).schoolId!;
-  const { paystackReference } = req.body ?? {};
+  const { paystackReference, slot } = req.body ?? {};
   if (!paystackReference) return res.status(400).json({ error: "Missing payment reference" });
   if (!supabaseAdmin) return res.status(503).json({ error: "Not configured" });
 
   const verification = await verifyPaystackTransaction(paystackReference, 100);
   if (!verification.ok) {
     return res.status(402).json({ error: verification.reason });
+  }
+
+  if (slot === "secondary") {
+    const { data: t } = await supabaseAdmin
+      .from("tenants")
+      .select("paystack_authorization_code, paystack_customer_code")
+      .eq("id", schoolId)
+      .maybeSingle();
+    if (!t?.paystack_authorization_code) {
+      return res.status(409).json({ error: "Add your primary card first." });
+    }
+    let isSameCard = verification.authorizationCode === t.paystack_authorization_code;
+    if (!isSameCard && verification.signature) {
+      const auths = await fetchCustomerAuthorizations(t.paystack_customer_code);
+      const primaryAuth = auths?.find((a) => a.authorization_code === t.paystack_authorization_code);
+      isSameCard = !!primaryAuth?.signature && primaryAuth.signature === verification.signature;
+    }
+    if (isSameCard) {
+      return res.status(409).json({ error: "That is the same card as your primary card. Please add a different card as your backup." });
+    }
+    const { error: saveSecondaryErr } = await supabaseAdmin
+      .from("tenants")
+      .update({ paystack_secondary_authorization_code: verification.authorizationCode })
+      .eq("id", schoolId);
+    if (saveSecondaryErr) {
+      if (isMissingSecondaryColumn(saveSecondaryErr)) {
+        return res.status(503).json({ error: "Backup cards aren't available yet — a database update is pending." });
+      }
+      logger.error({ err: saveSecondaryErr, schoolId }, "update-card: saving backup card failed");
+      return res.status(500).json({ error: "Card was verified, but could not be saved. Please try again." });
+    }
+    refundVerificationCharge(paystackReference).catch(() => {});
+    return res.status(200).json({ ok: true, reactivated: false, message: "Backup card saved." });
   }
 
   const { data: tenant, error } = await supabaseAdmin
@@ -321,9 +427,9 @@ router.post("/billing/update-card", requireBillingAdmin, async (req, res) => {
 });
 
 /**
- * Display details (brand, last 4, expiry) of the card on file. Only the opaque
- * authorization code is stored, so look the card up on the Paystack customer.
- * The authorization code itself is never returned.
+ * Display details (brand, last 4, expiry) of the primary and backup cards. Only
+ * opaque authorization codes are stored, so cards are looked up on the Paystack
+ * customer. The codes themselves are never returned.
  */
 router.get("/billing/card", requireBillingAdmin, async (req, res) => {
   const schoolId = (req as AuthedRequest).schoolId!;
@@ -335,35 +441,74 @@ router.get("/billing/card", requireBillingAdmin, async (req, res) => {
     .eq("id", schoolId)
     .maybeSingle();
   if (error || !tenant) return res.status(404).json({ error: "Tenant not found" });
-  if (!tenant.paystack_authorization_code) return res.status(200).json({ hasCard: false, card: null });
-
-  const secretKey = process.env.PAYSTACK_SECRET_KEY;
-  if (!secretKey || !tenant.paystack_customer_code) return res.status(200).json({ hasCard: true, card: null });
-  try {
-    const r = await fetch(`https://api.paystack.co/customer/${encodeURIComponent(tenant.paystack_customer_code)}`, {
-      headers: { Authorization: `Bearer ${secretKey}` },
-    });
-    const body = (await r.json().catch(() => ({}))) as any;
-    const auth = (body?.data?.authorizations ?? []).find((a: any) => a.authorization_code === tenant.paystack_authorization_code);
-    if (!r.ok || !auth) return res.status(200).json({ hasCard: true, card: null });
-    return res.status(200).json({
-      hasCard: true,
-      card: {
-        brand: auth.brand || auth.card_type || null,
-        last4: auth.last4 || null,
-        expMonth: auth.exp_month || null,
-        expYear: auth.exp_year || null,
-        bank: auth.bank || null,
-      },
-    });
-  } catch (err) {
-    logger.warn({ err, schoolId }, "billing/card: Paystack customer lookup failed");
-    return res.status(200).json({ hasCard: true, card: null });
+  if (!tenant.paystack_authorization_code) {
+    return res.status(200).json({ hasCard: false, card: null, hasSecondary: false, secondaryCard: null });
   }
+
+  const secondaryCode = await getSecondaryAuthCode(schoolId);
+  const auths = await fetchCustomerAuthorizations(tenant.paystack_customer_code);
+  const find = (code: string | null) => {
+    const a = code ? auths?.find((x) => x.authorization_code === code) : null;
+    return a ? formatAuthorization(a) : null;
+  };
+  return res.status(200).json({
+    hasCard: true,
+    card: find(tenant.paystack_authorization_code),
+    hasSecondary: !!secondaryCode,
+    secondaryCard: find(secondaryCode),
+  });
 });
 
-/** Remove the saved card. The subscription can no longer auto-renew until a new card is added. */
+/**
+ * Remove a saved card. Removing the primary promotes the backup card (if any);
+ * with no backup the subscription can't auto-renew until a card is added.
+ */
 router.post("/billing/remove-card", requireBillingAdmin, async (req, res) => {
+  const schoolId = (req as AuthedRequest).schoolId!;
+  const slot = req.body?.slot === "secondary" ? "secondary" : "primary";
+  if (!supabaseAdmin) return res.status(503).json({ error: "Not configured" });
+
+  const { data: tenant, error } = await supabaseAdmin
+    .from("tenants")
+    .select("paystack_authorization_code")
+    .eq("id", schoolId)
+    .maybeSingle();
+  if (error || !tenant) return res.status(404).json({ error: "Tenant not found" });
+  const secondary = await getSecondaryAuthCode(schoolId);
+
+  if (slot === "secondary") {
+    if (!secondary) return res.status(200).json({ ok: true, message: "No backup card on file." });
+    const { error: clearErr } = await supabaseAdmin
+      .from("tenants")
+      .update({ paystack_secondary_authorization_code: null })
+      .eq("id", schoolId);
+    if (clearErr) {
+      logger.error({ err: clearErr, schoolId }, "remove-card: clearing backup card failed");
+      return res.status(500).json({ error: "Could not remove the backup card. Please try again." });
+    }
+    deactivateAuthorization(secondary, schoolId);
+    return res.status(200).json({ ok: true, message: "Backup card removed." });
+  }
+
+  const primary = tenant.paystack_authorization_code;
+  if (!primary) return res.status(200).json({ ok: true, message: "No card on file." });
+  const patch: Record<string, string | null> = secondary
+    ? { paystack_authorization_code: secondary, paystack_secondary_authorization_code: null }
+    : { paystack_authorization_code: null };
+  const { error: clearErr } = await supabaseAdmin.from("tenants").update(patch).eq("id", schoolId);
+  if (clearErr) {
+    logger.error({ err: clearErr, schoolId }, "remove-card: tenants update failed");
+    return res.status(500).json({ error: clearErr.message || "Could not remove the card. Please try again." });
+  }
+  deactivateAuthorization(primary, schoolId);
+  return res.status(200).json({
+    ok: true,
+    message: secondary ? "Primary card removed — your backup card is now your primary card." : "Card removed.",
+  });
+});
+
+/** Swap the primary and backup cards. */
+router.post("/billing/set-primary-card", requireBillingAdmin, async (req, res) => {
   const schoolId = (req as AuthedRequest).schoolId!;
   if (!supabaseAdmin) return res.status(503).json({ error: "Not configured" });
 
@@ -373,27 +518,19 @@ router.post("/billing/remove-card", requireBillingAdmin, async (req, res) => {
     .eq("id", schoolId)
     .maybeSingle();
   if (error || !tenant) return res.status(404).json({ error: "Tenant not found" });
-  if (!tenant.paystack_authorization_code) return res.status(200).json({ ok: true, message: "No card on file." });
-
-  const { error: clearErr } = await supabaseAdmin
+  const secondary = await getSecondaryAuthCode(schoolId);
+  if (!tenant.paystack_authorization_code || !secondary) {
+    return res.status(400).json({ error: "You need both a primary and a backup card to switch." });
+  }
+  const { error: swapErr } = await supabaseAdmin
     .from("tenants")
-    .update({ paystack_authorization_code: null })
+    .update({ paystack_authorization_code: secondary, paystack_secondary_authorization_code: tenant.paystack_authorization_code })
     .eq("id", schoolId);
-  if (clearErr) {
-    logger.error({ err: clearErr, schoolId }, "remove-card: tenants update failed");
-    return res.status(500).json({ error: clearErr.message || "Could not remove the card. Please try again." });
+  if (swapErr) {
+    logger.error({ err: swapErr, schoolId }, "set-primary-card: swap failed");
+    return res.status(500).json({ error: "Could not switch cards. Please try again." });
   }
-
-  // Best-effort: also stop Paystack from honouring the stored authorization.
-  const secretKey = process.env.PAYSTACK_SECRET_KEY;
-  if (secretKey) {
-    fetch("https://api.paystack.co/customer/deactivate_authorization", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${secretKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ authorization_code: tenant.paystack_authorization_code }),
-    }).catch((err) => logger.warn({ err, schoolId }, "remove-card: Paystack deactivate_authorization failed"));
-  }
-  return res.status(200).json({ ok: true, message: "Card removed." });
+  return res.status(200).json({ ok: true, message: "Your backup card is now your primary card." });
 });
 
 /**

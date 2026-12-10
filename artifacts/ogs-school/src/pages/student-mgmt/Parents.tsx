@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Users, Search, KeyRound, Link2, Pencil, Save, UserX, X } from 'lucide-react';
+import { Users, Search, KeyRound, Link2, Pencil, Save, UserX, UserPlus, X } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../context/AuthContext';
 import Modal from '../../components/common/Modal';
@@ -59,6 +59,13 @@ export default function Parents() {
   const [linkBusy, setLinkBusy] = useState(false);
   const [modalError, setModalError] = useState<string | null>(null);
   const [classMap, setClassMap] = useState<Record<string, string>>({});
+
+  // Add parent modal
+  const emptyAddForm = { first_name: '', last_name: '', email: '', phone: '' };
+  const [addOpen, setAddOpen] = useState(false);
+  const [addForm, setAddForm] = useState(emptyAddForm);
+  const [addBusy, setAddBusy] = useState(false);
+  const [addError, setAddError] = useState<string | null>(null);
 
   // Edit contact modal
   const [editParent, setEditParent] = useState<ParentRow | null>(null);
@@ -218,6 +225,68 @@ export default function Parents() {
     setTimeout(() => setResettingId(null), 4000);
   }
 
+  // ── Add parent ───────────────────────────────────────────────────────────
+  // Same flow as "New Parent" in student admission: create the login with a
+  // random placeholder password, then email the parent a password-setup link.
+  async function addParent() {
+    const first_name = addForm.first_name.trim();
+    const last_name = addForm.last_name.trim();
+    const email = addForm.email.trim().toLowerCase();
+    if (!first_name || !last_name || !email) {
+      setAddError('First name, last name and email are required.');
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+      setAddError('Enter a valid email address.');
+      return;
+    }
+    setAddBusy(true);
+    setAddError(null);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) throw new Error('Your session has expired. Please log in again.');
+
+      const placeholderPassword = crypto.randomUUID() + 'Aa1!';
+      const { data: pData, error: pError } = await supabase.functions.invoke('create-user', {
+        body: {
+          email,
+          password: placeholderPassword,
+          first_name,
+          last_name,
+          role: 'parent',
+          phone: addForm.phone.trim(),
+          school_id: profile?.school_id,
+        },
+        headers: {
+          Authorization: `Bearer ${session.access_token}`,
+          apikey: import.meta.env.VITE_SUPABASE_ANON_KEY,
+        },
+      });
+      if (pError) throw new Error(pData?.error || pError.message);
+      if (pData?.error) throw new Error(pData.error);
+
+      const { error: resetError } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: window.location.origin,
+      });
+
+      setAddOpen(false);
+      setAddForm(emptyAddForm);
+      await load();
+      setStatus(
+        resetError
+          ? { type: 'error', message: `Parent added, but the password-setup email could not be sent (${resetError.message}). Use the key button on their row to resend it.` }
+          : { type: 'success', message: `Parent added. A password-setup email was sent to ${email}.` },
+      );
+      // Straight on to linking children, like picking a student in admission.
+      const created = rowsRef.current.find(r => r.id === pData?.user?.id);
+      if (created) openManage(created);
+    } catch (err: any) {
+      setAddError(err.message || 'Could not add parent.');
+    } finally {
+      setAddBusy(false);
+    }
+  }
+
   // ── Manage children ──────────────────────────────────────────────────────
   function openManage(parent: ParentRow) {
     setManageParent(parent);
@@ -350,11 +419,21 @@ export default function Parents() {
 
   return (
     <div className="p-6">
-      <div className="flex items-center gap-3 mb-1">
-        <div className="bg-emerald-50 p-2 rounded-lg">
-          <Users size={22} className="text-emerald-600" />
+      <div className="flex items-center justify-between gap-3 mb-1">
+        <div className="flex items-center gap-3">
+          <div className="bg-emerald-50 p-2 rounded-lg">
+            <Users size={22} className="text-emerald-600" />
+          </div>
+          <h1 className="text-2xl font-bold text-app-text">Parents</h1>
         </div>
-        <h1 className="text-2xl font-bold text-app-text">Parents</h1>
+        {authorized && (
+          <button
+            onClick={() => { setAddForm(emptyAddForm); setAddError(null); setAddOpen(true); }}
+            className="inline-flex items-center gap-2 px-4 py-2 bg-app-primary hover:opacity-90 text-white rounded-xl text-sm font-medium"
+          >
+            <UserPlus className="w-4 h-4" /> Add Parent
+          </button>
+        )}
       </div>
       <p className="text-sm text-app-text-muted mb-6">
         Parent logins and the children linked to each account.
@@ -594,6 +673,76 @@ export default function Parents() {
             </div>
           </div>
         )}
+      </Modal>
+
+      {/* Add parent modal */}
+      <Modal
+        isOpen={addOpen}
+        onClose={() => { if (!addBusy) setAddOpen(false); }}
+        title="Add Parent"
+        size="md"
+      >
+        <div className="space-y-4">
+          {addError && (
+            <div className="bg-red-50 border border-red-200 text-red-600 text-sm rounded-xl px-4 py-3">
+              {addError}
+            </div>
+          )}
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-app-text-muted mb-1">First Name *</label>
+              <input
+                value={addForm.first_name}
+                onChange={e => setAddForm({ ...addForm, first_name: e.target.value })}
+                className="bg-app-surface text-app-text w-full border border-app-border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-app-primary/30"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-app-text-muted mb-1">Last Name *</label>
+              <input
+                value={addForm.last_name}
+                onChange={e => setAddForm({ ...addForm, last_name: e.target.value })}
+                className="bg-app-surface text-app-text w-full border border-app-border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-app-primary/30"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-app-text-muted mb-1">Email (login) *</label>
+            <input
+              type="email"
+              value={addForm.email}
+              onChange={e => setAddForm({ ...addForm, email: e.target.value })}
+              className="bg-app-surface text-app-text w-full border border-app-border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-app-primary/30"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-app-text-muted mb-1">Phone</label>
+            <input
+              value={addForm.phone}
+              onChange={e => setAddForm({ ...addForm, phone: e.target.value })}
+              className="bg-app-surface text-app-text w-full border border-app-border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-app-primary/30"
+            />
+          </div>
+          <p className="text-xs text-app-text-muted">
+            The parent gets an email with a link to set their own password. You can link their children next.
+          </p>
+          <div className="flex gap-3 pt-2">
+            <button
+              onClick={() => setAddOpen(false)}
+              disabled={addBusy}
+              className="flex-1 px-4 py-2 border border-app-border text-app-text rounded-xl text-sm font-medium hover:bg-app-surface-alt disabled:opacity-50"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={addParent}
+              disabled={addBusy}
+              className="flex-1 px-4 py-2 bg-app-primary hover:opacity-90 text-white rounded-xl text-sm font-medium disabled:opacity-50 flex items-center justify-center gap-2"
+            >
+              {addBusy ? 'Adding…' : <><UserPlus className="w-4 h-4" /> Add Parent</>}
+            </button>
+          </div>
+        </div>
       </Modal>
 
       {/* Edit contact modal */}
