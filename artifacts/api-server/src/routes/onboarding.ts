@@ -3,6 +3,7 @@ import { randomBytes } from "crypto";
 import { logger } from "../lib/logger";
 import { fetchPaystackVerification, paystackVerifyFailureReason, paystackKeyMode, isPaystackNotFound } from "../lib/paystackVerify";
 import { supabaseAdmin } from "../lib/supabaseAdmin";
+import { renderEmail, detailsBox, escapeHtml } from "../lib/emailLayout";
 
 const router = Router();
 
@@ -77,16 +78,13 @@ const APP_BASE_URL = (process.env.APP_BASE_URL || "https://loop.kdsquares.com").
 // Must be an address on a domain verified in Resend, or delivery is rejected.
 const ONBOARDING_FROM = process.env.ONBOARDING_FROM_EMAIL || "Loop <admissions@okrikagrammarschool.org>";
 
-function escapeHtml(value: string) {
-  return String(value).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
-}
 
-/** Returns whether Resend accepted the email. Never throws. */
-async function sendWelcomeEmail(p: { to: string; firstName: string; schoolName: string; tempPassword: string }): Promise<boolean> {
+/** Reports whether Resend accepted the email and, if not, why. Never throws. */
+async function sendWelcomeEmail(p: { to: string; firstName: string; schoolName: string; tempPassword: string }): Promise<{ sent: boolean; reason?: string }> {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) {
     logger.warn("RESEND_API_KEY not set — onboarding welcome email skipped");
-    return false;
+    return { sent: false, reason: "RESEND_API_KEY is not set on the API server" };
   }
   const loginUrl = `${APP_BASE_URL}/login`;
   try {
@@ -97,23 +95,34 @@ async function sendWelcomeEmail(p: { to: string; firstName: string; schoolName: 
         from: ONBOARDING_FROM,
         to: [p.to],
         subject: `Your ${p.schoolName.replace(/[\r\n]+/g, " ")} portal login details`,
-        html: `<p>Hi ${escapeHtml(p.firstName)},</p>
-<p>Your school portal for <strong>${escapeHtml(p.schoolName)}</strong> is ready — your 14-day free trial has started.</p>
-<p><strong>Your login details</strong><br/>
-Sign in at: <a href="${loginUrl}">${loginUrl}</a><br/>
-Email: ${escapeHtml(p.to)}<br/>
-Temporary password: <strong>${escapeHtml(p.tempPassword)}</strong></p>
-<p>You'll be asked to change this password after you first sign in. You can cancel any time before your trial ends with no charge.</p>`,
+        html: renderEmail({
+          title: `Welcome to Loop — ${p.schoolName}`,
+          preheader: `Your ${p.schoolName} portal is ready. Here are your login details.`,
+          heading: "Your school portal is ready",
+          bodyHtml: `<p style="margin:0 0 12px;">Hi ${escapeHtml(p.firstName)},</p>
+<p style="margin:0 0 4px;">Welcome to Loop! The portal for <strong>${escapeHtml(p.schoolName)}</strong> has been created and your 14-day free trial has started.</p>
+${detailsBox([
+            { label: "Sign-in page", value: loginUrl },
+            { label: "Email", value: p.to },
+            { label: "Temporary password", value: p.tempPassword, mono: true },
+          ])}
+<p style="margin:0;">You'll be asked to choose a new password the first time you sign in. You can cancel any time before your trial ends and you won't be charged.</p>`,
+          button: { label: "Sign in to your portal", url: loginUrl },
+          footerNote: "Keep this email private — it contains your temporary password.",
+        }),
       }),
     });
     if (!r.ok) {
-      logger.warn({ status: r.status, body: await r.text().catch(() => "") }, "Onboarding welcome email rejected by Resend");
-      return false;
+      const body = await r.text().catch(() => "");
+      logger.warn({ status: r.status, body, from: ONBOARDING_FROM }, "Onboarding welcome email rejected by Resend");
+      let detail = body;
+      try { detail = JSON.parse(body)?.message || body; } catch { /* keep raw body */ }
+      return { sent: false, reason: `Resend ${r.status}: ${String(detail).slice(0, 300)} (sender: ${ONBOARDING_FROM})` };
     }
-    return true;
-  } catch (err) {
+    return { sent: true };
+  } catch (err: any) {
     logger.error({ err }, "Failed to send onboarding welcome email");
-    return false;
+    return { sent: false, reason: `Could not reach Resend: ${err?.message ?? "unknown error"}` };
   }
 }
 
@@ -215,7 +224,8 @@ router.post("/onboarding/register", async (req, res) => {
       refundVerificationCharge(paystackReference).catch(() => {});
     }
 
-    const emailSent = await sendWelcomeEmail({ to: adminEmail, firstName: adminFirstName, schoolName, tempPassword });
+    const emailResult = await sendWelcomeEmail({ to: adminEmail, firstName: adminFirstName, schoolName, tempPassword });
+    const emailSent = emailResult.sent;
 
     logger.info({ schoolId: school.id, subdomain, plan, hasCard: !!authorizationCode }, "Tenant trial started");
     // The temp password is only ever delivered by email, never in the response.
@@ -225,6 +235,7 @@ router.post("/onboarding/register", async (req, res) => {
       tenantId: school.id,
       adminEmail,
       emailSent,
+      ...(emailSent ? {} : { emailError: emailResult.reason }),
     });
   } catch (err: any) {
     logger.error({ err }, "Tenant onboarding failed");
