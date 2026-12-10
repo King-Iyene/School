@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, ReactNode, useCallback, useMemo } from 'react';
 import { useTenantSettings } from './TenantContext';
+import { accentScale, SCALE_STEPS } from '../lib/accentScale';
 
 export type ThemeMode = 'light' | 'dark' | 'system';
 
@@ -80,6 +81,16 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     } else {
       root.style.removeProperty('--app-secondary');
     }
+    // Keep the emerald-*/teal-* accent palettes in step with the school's brand colours
+    const applyScale = (prefix: string, color?: string | null) => {
+      const scale = color ? accentScale(color) : null;
+      for (const step of SCALE_STEPS) {
+        if (scale) root.style.setProperty(`--${prefix}-${step}`, scale[step]);
+        else root.style.removeProperty(`--${prefix}-${step}`);
+      }
+    };
+    applyScale('ac', settings.app_primary_color);
+    applyScale('tc', settings.app_secondary_color);
   }, [settings.app_primary_color, settings.app_secondary_color]);
 
   const value = useMemo(() => ({ mode, isDark, setMode }), [mode, isDark, setMode]);

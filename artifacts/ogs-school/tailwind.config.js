@@ -8,6 +8,34 @@ export default {
       // surfaces (Landing, Onboarding, SaaS Admin). The rest of the school
       // portal keeps its existing emerald/slate design system.
       colors: {
+        // Accent palettes follow the app theme (see src/lib/accentScale.ts), so every
+        // page that uses emerald-*/teal-* matches the portal's brand colours.
+        emerald: 
+        {
+          50: 'rgb(var(--ac-50) / <alpha-value>)',
+          100: 'rgb(var(--ac-100) / <alpha-value>)',
+          200: 'rgb(var(--ac-200) / <alpha-value>)',
+          300: 'rgb(var(--ac-300) / <alpha-value>)',
+          400: 'rgb(var(--ac-400) / <alpha-value>)',
+          500: 'rgb(var(--ac-500) / <alpha-value>)',
+          600: 'rgb(var(--ac-600) / <alpha-value>)',
+          700: 'rgb(var(--ac-700) / <alpha-value>)',
+          800: 'rgb(var(--ac-800) / <alpha-value>)',
+          900: 'rgb(var(--ac-900) / <alpha-value>)',
+        },
+        teal: 
+        {
+          50: 'rgb(var(--tc-50) / <alpha-value>)',
+          100: 'rgb(var(--tc-100) / <alpha-value>)',
+          200: 'rgb(var(--tc-200) / <alpha-value>)',
+          300: 'rgb(var(--tc-300) / <alpha-value>)',
+          400: 'rgb(var(--tc-400) / <alpha-value>)',
+          500: 'rgb(var(--tc-500) / <alpha-value>)',
+          600: 'rgb(var(--tc-600) / <alpha-value>)',
+          700: 'rgb(var(--tc-700) / <alpha-value>)',
+          800: 'rgb(var(--tc-800) / <alpha-value>)',
+          900: 'rgb(var(--tc-900) / <alpha-value>)',
+        },
         brand: {
           ink: '#0F262E',
           'ink-light': '#173840',
