@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { CreditCard, Check, AlertTriangle, Loader2, Receipt } from 'lucide-react';
+import { CreditCard, Check, AlertTriangle, Loader2, Receipt, Trash2 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { useTenantSettings } from '../../context/TenantContext';
 import { apiUrl } from '../../lib/apiUrl';
@@ -32,6 +32,29 @@ interface BillingEvent {
   created_at: string;
 }
 
+interface SavedCard {
+  brand: string | null;
+  last4: string | null;
+  expMonth: string | null;
+  expYear: string | null;
+  bank: string | null;
+}
+
+function cardBrandLabel(brand: string | null) {
+  if (!brand) return 'Card';
+  const b = brand.trim().toLowerCase();
+  const known: Record<string, string> = { visa: 'Visa', mastercard: 'Mastercard', verve: 'Verve', amex: 'American Express' };
+  return known[b] ?? b.charAt(0).toUpperCase() + b.slice(1);
+}
+
+function isCardExpired(card: SavedCard) {
+  const m = Number(card.expMonth);
+  const y = Number(card.expYear);
+  if (!m || !y) return false;
+  const now = new Date();
+  return y < now.getFullYear() || (y === now.getFullYear() && m < now.getMonth() + 1);
+}
+
 function loadPaystackScript(): Promise<void> {
   return new Promise((resolve, reject) => {
     if (window.PaystackPop) { resolve(); return; }
@@ -58,6 +81,10 @@ export default function Billing() {
   const [loadingEvents, setLoadingEvents] = useState(true);
   const [busyPlan, setBusyPlan] = useState<PlanTier | null>(null);
   const [cardBusy, setCardBusy] = useState(false);
+  const [card, setCard] = useState<SavedCard | null>(null);
+  const [cardLoading, setCardLoading] = useState(true);
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  const [removeBusy, setRemoveBusy] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   useEffect(() => {
@@ -77,6 +104,47 @@ export default function Billing() {
     })();
     return () => { cancelled = true; };
   }, [tenant?.id]);
+
+  async function authedGet(path: string) {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session?.access_token) throw new Error('Your session has expired — please sign in again.');
+    const res = await fetch(apiUrl(path), { headers: { Authorization: `Bearer ${session.access_token}` } });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data?.error || 'Request failed');
+    return data;
+  }
+
+  async function loadCard() {
+    setCardLoading(true);
+    try {
+      const data = await authedGet('/api/billing/card');
+      setCard(data.card ?? null);
+    } catch {
+      setCard(null);
+    } finally {
+      setCardLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    if (tenant?.id) loadCard();
+  }, [tenant?.id, tenant?.paystack_authorization_code]);
+
+  async function removeCard() {
+    setRemoveBusy(true);
+    setMessage(null);
+    try {
+      const data = await authedFetch('/api/billing/remove-card', {});
+      setMessage({ type: 'success', text: data.message || 'Card removed.' });
+      setConfirmRemove(false);
+      setCard(null);
+      await refresh();
+    } catch (err: any) {
+      setMessage({ type: 'error', text: err.message });
+    } finally {
+      setRemoveBusy(false);
+    }
+  }
 
   async function authedFetch(path: string, body: Record<string, unknown>) {
     const { data: { session } } = await supabase.auth.getSession();
@@ -127,6 +195,7 @@ export default function Billing() {
             .then((data) => {
               setMessage({ type: 'success', text: data.message });
               refresh();
+              loadCard();
             })
             .catch((err) => setMessage({ type: 'error', text: err.message }))
             .finally(() => setCardBusy(false));
@@ -189,14 +258,74 @@ export default function Billing() {
       {/* Payment method */}
       <div className="bg-app-surface border border-app-border rounded-2xl p-6 shadow-sm">
         <h2 className="font-semibold text-app-text flex items-center gap-2 mb-1"><CreditCard className="w-4 h-4" /> Payment Method</h2>
-        <p className="text-sm text-app-text-muted mb-4">{hasCard ? 'A card is saved on file for automatic billing.' : 'No card on file yet.'}</p>
-        <button
-          onClick={updateCard}
-          disabled={cardBusy}
-          className="px-5 py-2.5 bg-app-primary hover:opacity-90 disabled:opacity-50 text-white text-sm font-semibold rounded-xl transition-colors"
-        >
-          {cardBusy ? 'Opening secure payment…' : hasCard ? 'Update Card' : 'Add Card'}
-        </button>
+        <p className="text-sm text-app-text-muted mb-4">{hasCard ? 'This card is charged automatically for your subscription.' : 'No card on file yet.'}</p>
+
+        {hasCard && (
+          <div className="flex items-center gap-4 rounded-xl border border-app-border bg-app-surface-alt px-4 py-3 mb-4">
+            <div className="w-10 h-10 rounded-lg bg-app-surface border border-app-border flex items-center justify-center flex-shrink-0">
+              <CreditCard className="w-5 h-5 text-app-text-muted" />
+            </div>
+            {cardLoading ? (
+              <Loader2 className="w-4 h-4 animate-spin text-app-text-muted" />
+            ) : card ? (
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-app-text">
+                  {cardBrandLabel(card.brand)} •••• {card.last4 ?? '••••'}
+                </p>
+                <p className={`text-xs ${isCardExpired(card) ? 'text-red-600 font-medium' : 'text-app-text-muted'}`}>
+                  {card.expMonth && card.expYear ? `${isCardExpired(card) ? 'Expired' : 'Expires'} ${card.expMonth}/${String(card.expYear).slice(-2)}` : 'Expiry unavailable'}
+                  {card.bank ? ` · ${card.bank}` : ''}
+                </p>
+              </div>
+            ) : (
+              <p className="text-sm text-app-text">Card on file</p>
+            )}
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            onClick={updateCard}
+            disabled={cardBusy || removeBusy}
+            className="px-5 py-2.5 bg-app-primary hover:opacity-90 disabled:opacity-50 text-white text-sm font-semibold rounded-xl transition-colors"
+          >
+            {cardBusy ? 'Opening secure payment…' : hasCard ? 'Update Card' : 'Add Card'}
+          </button>
+          {hasCard && !confirmRemove && (
+            <button
+              onClick={() => setConfirmRemove(true)}
+              disabled={cardBusy || removeBusy}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 border border-app-border text-sm font-semibold text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10 disabled:opacity-50 rounded-xl transition-colors"
+            >
+              <Trash2 className="w-4 h-4" /> Remove
+            </button>
+          )}
+        </div>
+
+        {hasCard && confirmRemove && (
+          <div className="mt-4 rounded-xl border border-red-200 bg-red-50 dark:bg-red-500/10 dark:border-red-500/30 px-4 py-3">
+            <p className="text-sm text-red-700 dark:text-red-300">
+              Remove this card? Without a card on file your subscription can't renew automatically, and your account
+              will be locked if a payment is due.
+            </p>
+            <div className="flex items-center gap-2 mt-3">
+              <button
+                onClick={removeCard}
+                disabled={removeBusy}
+                className="px-4 py-2 bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white text-sm font-semibold rounded-lg transition-colors"
+              >
+                {removeBusy ? 'Removing…' : 'Yes, remove card'}
+              </button>
+              <button
+                onClick={() => setConfirmRemove(false)}
+                disabled={removeBusy}
+                className="px-4 py-2 border border-app-border text-sm font-semibold text-app-text hover:bg-app-surface-alt rounded-lg transition-colors"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Plans */}

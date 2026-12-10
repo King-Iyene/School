@@ -321,6 +321,82 @@ router.post("/billing/update-card", requireBillingAdmin, async (req, res) => {
 });
 
 /**
+ * Display details (brand, last 4, expiry) of the card on file. Only the opaque
+ * authorization code is stored, so look the card up on the Paystack customer.
+ * The authorization code itself is never returned.
+ */
+router.get("/billing/card", requireBillingAdmin, async (req, res) => {
+  const schoolId = (req as AuthedRequest).schoolId!;
+  if (!supabaseAdmin) return res.status(503).json({ error: "Not configured" });
+
+  const { data: tenant, error } = await supabaseAdmin
+    .from("tenants")
+    .select("paystack_authorization_code, paystack_customer_code")
+    .eq("id", schoolId)
+    .maybeSingle();
+  if (error || !tenant) return res.status(404).json({ error: "Tenant not found" });
+  if (!tenant.paystack_authorization_code) return res.status(200).json({ hasCard: false, card: null });
+
+  const secretKey = process.env.PAYSTACK_SECRET_KEY;
+  if (!secretKey || !tenant.paystack_customer_code) return res.status(200).json({ hasCard: true, card: null });
+  try {
+    const r = await fetch(`https://api.paystack.co/customer/${encodeURIComponent(tenant.paystack_customer_code)}`, {
+      headers: { Authorization: `Bearer ${secretKey}` },
+    });
+    const body = (await r.json().catch(() => ({}))) as any;
+    const auth = (body?.data?.authorizations ?? []).find((a: any) => a.authorization_code === tenant.paystack_authorization_code);
+    if (!r.ok || !auth) return res.status(200).json({ hasCard: true, card: null });
+    return res.status(200).json({
+      hasCard: true,
+      card: {
+        brand: auth.brand || auth.card_type || null,
+        last4: auth.last4 || null,
+        expMonth: auth.exp_month || null,
+        expYear: auth.exp_year || null,
+        bank: auth.bank || null,
+      },
+    });
+  } catch (err) {
+    logger.warn({ err, schoolId }, "billing/card: Paystack customer lookup failed");
+    return res.status(200).json({ hasCard: true, card: null });
+  }
+});
+
+/** Remove the saved card. The subscription can no longer auto-renew until a new card is added. */
+router.post("/billing/remove-card", requireBillingAdmin, async (req, res) => {
+  const schoolId = (req as AuthedRequest).schoolId!;
+  if (!supabaseAdmin) return res.status(503).json({ error: "Not configured" });
+
+  const { data: tenant, error } = await supabaseAdmin
+    .from("tenants")
+    .select("paystack_authorization_code")
+    .eq("id", schoolId)
+    .maybeSingle();
+  if (error || !tenant) return res.status(404).json({ error: "Tenant not found" });
+  if (!tenant.paystack_authorization_code) return res.status(200).json({ ok: true, message: "No card on file." });
+
+  const { error: clearErr } = await supabaseAdmin
+    .from("tenants")
+    .update({ paystack_authorization_code: null })
+    .eq("id", schoolId);
+  if (clearErr) {
+    logger.error({ err: clearErr, schoolId }, "remove-card: tenants update failed");
+    return res.status(500).json({ error: clearErr.message || "Could not remove the card. Please try again." });
+  }
+
+  // Best-effort: also stop Paystack from honouring the stored authorization.
+  const secretKey = process.env.PAYSTACK_SECRET_KEY;
+  if (secretKey) {
+    fetch("https://api.paystack.co/customer/deactivate_authorization", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${secretKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ authorization_code: tenant.paystack_authorization_code }),
+    }).catch((err) => logger.warn({ err, schoolId }, "remove-card: Paystack deactivate_authorization failed"));
+  }
+  return res.status(200).json({ ok: true, message: "Card removed." });
+});
+
+/**
  * Activate an expired trial. The frontend already collected the full plan
  * price via Paystack inline, so this endpoint verifies that payment, saves
  * the card for future renewals, records the billing event, and moves the

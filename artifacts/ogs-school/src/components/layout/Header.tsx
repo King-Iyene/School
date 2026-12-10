@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { Menu, Bell, Search, Globe, LayoutDashboard, BarChart2, Calendar, Sun, Moon, Monitor, User, KeyRound, LogOut, Check, ChevronDown, X, ShieldCheck } from 'lucide-react';
+import { Menu, Bell, Search, Globe, LayoutDashboard, BarChart2, Calendar, Sun, Moon, Monitor, User, KeyRound, LogOut, Check, ChevronDown, X, ShieldCheck, CreditCard } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../lib/supabase';
 import { navigate } from '../hooks/useLocation';
@@ -408,6 +408,16 @@ export default function Header({ onMenuClick, title }: HeaderProps) {
                     <User className="w-4 h-4 text-app-text-muted" />
                     My Profile
                   </button>
+
+                  {(profile?.role === 'super_admin' || profile?.role === 'admin') && (
+                    <button
+                      onClick={() => { navigate('/billing'); setShowProfile(false); }}
+                      className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-app-text hover:bg-app-surface-alt transition-colors"
+                    >
+                      <CreditCard className="w-4 h-4 text-app-text-muted" />
+                      Billing
+                    </button>
+                  )}
 
                   <button
                     onClick={() => setShowChangePassword(v => !v)}
