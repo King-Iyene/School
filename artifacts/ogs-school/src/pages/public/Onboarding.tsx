@@ -147,7 +147,13 @@ export default function Onboarding() {
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data?.error || 'Registration failed. Please try again.');
+      if (!res.ok) {
+        if (data?.serverKeyMode) {
+          const browserKeyMode = PLATFORM_PAYSTACK_PUBLIC_KEY?.startsWith('pk_live') ? 'live' : PLATFORM_PAYSTACK_PUBLIC_KEY?.startsWith('pk_test') ? 'test' : 'unknown';
+          console.error('[onboarding] Paystack could not find the payment reference. Public key mode:', browserKeyMode, '| server secret key mode:', data.serverKeyMode, browserKeyMode === data.serverKeyMode ? '(modes match — check both keys are from the same Paystack account)' : '(MISMATCH — use matching test/live keys)');
+        }
+        throw new Error(data?.error || 'Registration failed. Please try again.');
+      }
       setLoginUrl(data.loginUrl || '/login');
       setTempPassword(data.tempPassword || '');
       setStep('success');

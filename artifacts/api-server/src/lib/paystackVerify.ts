@@ -3,6 +3,10 @@ import { logger } from "./logger";
 const NOT_FOUND_RETRIES = 3;
 const NOT_FOUND_DELAY_MS = 1500;
 
+export function paystackKeyMode(key: string): "live" | "test" | "unknown" {
+  return key.startsWith("sk_live") || key.startsWith("pk_live") ? "live" : key.startsWith("sk_test") || key.startsWith("pk_test") ? "test" : "unknown";
+}
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
@@ -24,7 +28,7 @@ export async function fetchPaystackVerification(reference: string, secretKey: st
   }
   if (res.status === 404) {
     logger.error(
-      { reference, serverKeyMode: secretKey.startsWith("sk_live") ? "live" : secretKey.startsWith("sk_test") ? "test" : "unknown" },
+      { reference, serverKeyMode: paystackKeyMode(secretKey) },
       "Paystack verify: reference not found — check PAYSTACK_SECRET_KEY matches the account/mode of VITE_PLATFORM_PAYSTACK_PUBLIC_KEY",
     );
   }

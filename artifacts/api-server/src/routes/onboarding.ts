@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { randomBytes } from "crypto";
 import { logger } from "../lib/logger";
-import { fetchPaystackVerification, paystackVerifyFailureReason } from "../lib/paystackVerify";
+import { fetchPaystackVerification, paystackVerifyFailureReason, paystackKeyMode } from "../lib/paystackVerify";
 import { supabaseAdmin } from "../lib/supabaseAdmin";
 
 const router = Router();
@@ -36,7 +36,11 @@ async function verifyPaystackTransaction(reference: string, minAmountNgn: number
   }
   const { res, data } = await fetchPaystackVerification(reference, secretKey);
   if (!res.ok || data?.data?.status !== "success") {
-    return { ok: false as const, reason: paystackVerifyFailureReason(res, data) };
+    return {
+      ok: false as const,
+      reason: paystackVerifyFailureReason(res, data),
+      serverKeyMode: res.status === 404 ? paystackKeyMode(secretKey) : undefined,
+    };
   }
   const paidAmountNgn = (data.data.amount ?? 0) / 100;
   if (paidAmountNgn < minAmountNgn) {
@@ -91,7 +95,7 @@ router.post("/onboarding/register", async (req, res) => {
   if (paystackReference) {
     const verification = await verifyPaystackTransaction(paystackReference, TRIAL_VERIFICATION_AMOUNT_NGN);
     if (!verification.ok) {
-      return res.status(402).json({ error: verification.reason });
+      return res.status(402).json({ error: verification.reason, serverKeyMode: verification.serverKeyMode });
     }
     authorizationCode = verification.authorizationCode;
     customerCode = verification.customerCode ?? null;
