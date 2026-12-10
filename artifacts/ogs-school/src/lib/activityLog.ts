@@ -50,6 +50,8 @@ export function actionLabel(action: string): string {
     'student.admitted': 'Student admitted',
     'student.updated': 'Student record updated',
     'student.deleted': 'Student record deleted',
+    'student.archived': 'Student archived',
+    'student.unarchived': 'Student unarchived',
     'student.promoted': 'Student promoted',
     'student.graduated': 'Student graduated',
     'parent.account_created': 'Parent account created',
@@ -60,4 +62,64 @@ export function actionLabel(action: string): string {
     'result.published': 'Results published',
   };
   return map[action] || action.replace(/[._]/g, ' ');
+}
+
+export interface FieldChange {
+  field: string;   // column / key, e.g. 'first_name'
+  label: string;   // friendly name, e.g. 'First name'
+  from: string;    // previous value ('' when it was empty)
+  to: string;      // new value ('' when cleared)
+}
+
+const norm = (v: unknown): string => (v === null || v === undefined ? '' : String(v).trim());
+
+/**
+ * Compares two snapshots and returns only the fields whose value actually changed.
+ * `labels` decides which fields are compared and how they are named.
+ */
+export function diffFields(
+  before: Record<string, unknown>,
+  after: Record<string, unknown>,
+  labels: Record<string, string>,
+): FieldChange[] {
+  const changes: FieldChange[] = [];
+  for (const [field, label] of Object.entries(labels)) {
+    if (!(field in after)) continue;
+    const from = norm(before[field]);
+    const to = norm(after[field]);
+    if (from !== to) changes.push({ field, label, from, to });
+  }
+  return changes;
+}
+
+/** Friendly names for student fields shown in the activity log. */
+export const STUDENT_FIELD_LABELS: Record<string, string> = {
+  first_name: 'First name',
+  last_name: 'Last name',
+  email: 'Email',
+  phone: 'Phone',
+  address: 'Address',
+  gender: 'Gender',
+  date_of_birth: 'Date of birth',
+  blood_group: 'Blood group',
+  state_of_origin: 'State of origin',
+  lga: 'LGA',
+  class: 'Class',
+};
+
+/** One-line text summary of an entry's details (used where there is no room for a rich layout). */
+export function detailSummary(details: any): string {
+  if (!details || typeof details !== 'object') return '';
+  const parts: string[] = [];
+  for (const [k, v] of Object.entries(details)) {
+    if (k === 'snapshot') continue;
+    if (k === 'changes' && Array.isArray(v)) {
+      for (const c of v as FieldChange[]) parts.push(`${c.label}: ${c.from || '—'} → ${c.to || '—'}`);
+    } else if (v !== null && typeof v === 'object') {
+      continue;
+    } else {
+      parts.push(`${k.replace(/_/g, ' ')}: ${v}`);
+    }
+  }
+  return parts.join(' · ');
 }
