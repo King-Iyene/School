@@ -2,6 +2,7 @@ import { Router, type Request, type Response, type NextFunction } from "express"
 import { logger } from "../lib/logger";
 import { fetchPaystackVerification, paystackVerifyFailureReason } from "../lib/paystackVerify";
 import { supabaseAdmin } from "../lib/supabaseAdmin";
+import { renderEmail } from "../lib/emailLayout";
 
 const router = Router();
 
@@ -640,10 +641,18 @@ router.post("/billing/run-cycle", async (req, res) => {
         method: "POST",
         headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
         body: JSON.stringify({
-          from: "SchoolOS <onboarding@resend.dev>",
+          from: process.env.ONBOARDING_FROM_EMAIL || "Loop <admissions@okrikagrammarschool.org>",
           to: [settings.email],
-          subject: `Your ${settings.school_name || "SchoolOS"} trial ends in ${daysLeft} day${daysLeft === 1 ? "" : "s"}`,
-          html: `<p>Hi,</p><p>Your free trial ends in ${daysLeft} day${daysLeft === 1 ? "" : "s"}. Your saved card will be charged automatically to continue — no action needed if that's what you want.</p><p>Changed your mind, or need to update your card first? Sign in and open <strong>Billing</strong> any time before then.</p>`,
+          subject: `Your ${settings.school_name || "Loop"} trial ends in ${daysLeft} day${daysLeft === 1 ? "" : "s"}`,
+          html: renderEmail({
+            title: "Your Loop trial is ending soon",
+            preheader: `Your free trial ends in ${daysLeft} day${daysLeft === 1 ? "" : "s"}.`,
+            heading: `Your trial ends in ${daysLeft} day${daysLeft === 1 ? "" : "s"}`,
+            bodyHtml: `<p style="margin:0 0 12px;">Hi,</p>
+<p style="margin:0 0 12px;">Your free trial ends in <strong>${daysLeft} day${daysLeft === 1 ? "" : "s"}</strong>. Your saved card will be charged automatically to continue &mdash; no action needed if that's what you want.</p>
+<p style="margin:0;">Changed your mind, or need to update your card first? Sign in and open <strong>Billing</strong> any time before then.</p>`,
+            button: { label: "Open Billing", url: `${(process.env.APP_BASE_URL || "https://loop.kdsquares.com").replace(/\/$/, "")}/billing` },
+          }),
         }),
       }).catch((err) => logger.error({ err, tenantId: tenant.id }, "Trial reminder email failed"));
     }

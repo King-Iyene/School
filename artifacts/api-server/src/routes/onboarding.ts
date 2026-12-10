@@ -3,6 +3,7 @@ import { randomBytes } from "crypto";
 import { logger } from "../lib/logger";
 import { fetchPaystackVerification, paystackVerifyFailureReason, paystackKeyMode, isPaystackNotFound } from "../lib/paystackVerify";
 import { supabaseAdmin } from "../lib/supabaseAdmin";
+import { renderEmail, detailsBox, escapeHtml } from "../lib/emailLayout";
 
 const router = Router();
 
@@ -77,9 +78,6 @@ const APP_BASE_URL = (process.env.APP_BASE_URL || "https://loop.kdsquares.com").
 // Must be an address on a domain verified in Resend, or delivery is rejected.
 const ONBOARDING_FROM = process.env.ONBOARDING_FROM_EMAIL || "Loop <admissions@okrikagrammarschool.org>";
 
-function escapeHtml(value: string) {
-  return String(value).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
-}
 
 /** Reports whether Resend accepted the email and, if not, why. Never throws. */
 async function sendWelcomeEmail(p: { to: string; firstName: string; schoolName: string; tempPassword: string }): Promise<{ sent: boolean; reason?: string }> {
@@ -97,13 +95,21 @@ async function sendWelcomeEmail(p: { to: string; firstName: string; schoolName: 
         from: ONBOARDING_FROM,
         to: [p.to],
         subject: `Your ${p.schoolName.replace(/[\r\n]+/g, " ")} portal login details`,
-        html: `<p>Hi ${escapeHtml(p.firstName)},</p>
-<p>Your school portal for <strong>${escapeHtml(p.schoolName)}</strong> is ready — your 14-day free trial has started.</p>
-<p><strong>Your login details</strong><br/>
-Sign in at: <a href="${loginUrl}">${loginUrl}</a><br/>
-Email: ${escapeHtml(p.to)}<br/>
-Temporary password: <strong>${escapeHtml(p.tempPassword)}</strong></p>
-<p>You'll be asked to change this password after you first sign in. You can cancel any time before your trial ends with no charge.</p>`,
+        html: renderEmail({
+          title: `Welcome to Loop — ${p.schoolName}`,
+          preheader: `Your ${p.schoolName} portal is ready. Here are your login details.`,
+          heading: "Your school portal is ready",
+          bodyHtml: `<p style="margin:0 0 12px;">Hi ${escapeHtml(p.firstName)},</p>
+<p style="margin:0 0 4px;">Welcome to Loop! The portal for <strong>${escapeHtml(p.schoolName)}</strong> has been created and your 14-day free trial has started.</p>
+${detailsBox([
+            { label: "Sign-in page", value: loginUrl },
+            { label: "Email", value: p.to },
+            { label: "Temporary password", value: p.tempPassword, mono: true },
+          ])}
+<p style="margin:0;">You'll be asked to choose a new password the first time you sign in. You can cancel any time before your trial ends and you won't be charged.</p>`,
+          button: { label: "Sign in to your portal", url: loginUrl },
+          footerNote: "Keep this email private — it contains your temporary password.",
+        }),
       }),
     });
     if (!r.ok) {
