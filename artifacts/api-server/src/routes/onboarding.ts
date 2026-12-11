@@ -148,9 +148,16 @@ router.get("/onboarding/email-health", async (_req, res) => {
   try {
     const r = await fetch("https://api.resend.com/domains", { headers: { Authorization: `Bearer ${apiKey}` } });
     if (r.status === 401 || r.status === 403) {
-      const body = (await r.json().catch(() => ({}))) as { message?: string };
-      out.domainCheck = `Could not list domains (${r.status}: ${body.message ?? "restricted key"}). The key may be send-only; this is fine if sending works.`;
-      if (r.status === 401) out.problem = "Resend rejected the API key (invalid). Create a new key in Resend and update RESEND_API_KEY.";
+      const body = (await r.json().catch(() => ({}))) as { message?: string; name?: string };
+      const sendOnly = /restricted|only send/i.test(`${body.name ?? ""} ${body.message ?? ""}`);
+      if (sendOnly) {
+        // A "sending access" key is valid but can't list domains — so the sender domain can't be checked from here.
+        out.keyType = "send-only (valid)";
+        out.domainCheck = "This key is send-only, so the sender domain's verification status can't be read here. Sending can still work; check the domain at resend.com/domains, or look at the server logs / signup console for the exact rejection.";
+      } else {
+        out.domainCheck = `Could not list domains (${r.status}: ${body.message ?? "unauthorized"}).`;
+        if (r.status === 401) out.problem = "Resend rejected the API key (invalid or revoked). Create a new key in Resend and update RESEND_API_KEY.";
+      }
       return res.status(200).json(out);
     }
     const body = (await r.json().catch(() => ({}))) as { data?: { name: string; status: string }[] };
