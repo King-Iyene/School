@@ -146,7 +146,7 @@ export default function Backup() {
           </div>
           <button
             onClick={() => triggerFakeDownload(`full_backup_${backupDate}.tar.gz`)}
-            className="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-sm font-medium transition-colors"
+            className="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-medium transition-colors"
           >
             <Download size={15} />
             Download Full Backup

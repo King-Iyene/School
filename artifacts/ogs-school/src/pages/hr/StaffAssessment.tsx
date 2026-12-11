@@ -744,7 +744,7 @@ export default function StaffAssessment() {
           <button
             onClick={addMissingStaff}
             disabled={initiating}
-            className="shrink-0 bg-amber-500 hover:bg-amber-600 text-white text-sm font-medium px-4 py-2 rounded-xl transition-colors disabled:opacity-60"
+            className="shrink-0 bg-amber-600 hover:bg-amber-700 text-white text-sm font-medium px-4 py-2 rounded-xl transition-colors disabled:opacity-60"
           >
             {initiating ? 'Adding…' : `Add ${missingFromRound.length > 1 ? 'all' : ''} to round`}
           </button>

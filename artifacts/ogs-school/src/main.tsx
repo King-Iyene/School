@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
+import './darkTheme.css';
 import { supabase } from './lib/supabase';
 
 // A stale/invalid refresh token makes supabase-js throw from its background

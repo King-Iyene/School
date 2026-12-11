@@ -882,7 +882,7 @@ export default function StudentProfile() {
                 </button>
               )}
               {(isArchiveAdmin || isClassTeacher) && student._from_students_table && (
-                <button onClick={handleToggleArchive} disabled={archiving} className="flex items-center gap-1.5 bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold px-3 py-1.5 rounded-full transition-colors disabled:opacity-50">
+                <button onClick={handleToggleArchive} disabled={archiving} className="flex items-center gap-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold px-3 py-1.5 rounded-full transition-colors disabled:opacity-50">
                   {student.archived_at ? <ArchiveRestore className="w-3 h-3" /> : <Archive className="w-3 h-3" />}
                   {archiving ? 'Working...' : student.archived_at ? 'Unarchive' : 'Archive'}
                 </button>
