@@ -3,6 +3,7 @@ import { BookOpen, Award, UserCheck, ClipboardList, TrendingUp, Link as LinkIcon
 import StatCard from '../../components/common/StatCard';
 import DashboardCalendar from '../../components/dashboard/DashboardCalendar';
 import { supabase } from '../../lib/supabase';
+import { keepPublished } from '../../lib/publishedResults';
 import { useAuth } from '../../context/AuthContext';
 import { navigate } from '../../components/hooks/useLocation';
 
@@ -21,7 +22,7 @@ export default function StudentDashboard() {
         supabase.from('student_enrollments').select('*, classes(id)').eq('student_id', profile.id).eq('status', 'active').maybeSingle(),
         supabase.from('student_attendance').select('status').eq('student_id', profile.id),
         supabase.from('assignments').select('*, subjects(name), classes(name, level, section)').in('class_id', []).limit(5),
-        supabase.from('grades').select('*, subjects(name)').eq('student_id', profile.id).order('updated_at', { ascending: false }).limit(5),
+        supabase.from('grades').select('*, subjects(name)').eq('student_id', profile.id).order('updated_at', { ascending: false }).limit(50),
         supabase.from('announcements').select('*').eq('school_id', profile.school_id ?? '').contains('target_roles', [profile.role]).order('created_at', { ascending: false }).limit(3),
       ]);
 
@@ -34,7 +35,7 @@ export default function StudentDashboard() {
 
       const att = attRes.data ?? [];
       const presentDays = att.filter(a => a.status === 'present').length;
-      const grades = gradeRes.data ?? [];
+      const grades = (await keepPublished((gradeRes.data ?? []) as any[])).slice(0, 5);
       const avgGrade = grades.length > 0 ? grades.reduce((sum, g) => sum + (g.total_score || 0), 0) / grades.length : 0;
 
       setStats({ subjects: grades.length, presentDays, totalDays: att.length, assignments: assignData.filter(a => new Date(a.due_date) > new Date()).length, avgGrade: Math.round(avgGrade) });

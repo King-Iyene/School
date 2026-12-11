@@ -54,18 +54,21 @@ export default function ClassResults() {
   async function loadMeta() {
     if (!profile?.id || !profile?.school_id) return;
 
-    const [yearRes, termRes, schoolRes] = await Promise.all([
-      supabase.from('academic_years').select('*').eq('school_id', profile.school_id).eq('is_current', true).maybeSingle(),
+    const [yearsRes, termRes, schoolRes] = await Promise.all([
+      supabase.from('academic_years').select('*').eq('school_id', profile.school_id).order('name', { ascending: false }),
       supabase.from('terms').select('*').order('name'),
       supabase.from('schools').select('name').eq('id', profile.school_id).maybeSingle(),
     ]);
 
-    const currentYear = yearRes.data;
+    const allYears = yearsRes.data ?? [];
+    // Prefer the current year, otherwise fall back to the latest one so results are never hidden
+    // just because no year is flagged as current.
+    const currentYear = allYears.find((y: any) => y.is_current) ?? allYears[0] ?? null;
     const termData = termRes.data ?? [];
 
     setSchoolName(schoolRes.data?.name ?? '');
     setTerms(termData);
-    setAcademicYears(currentYear ? [currentYear] : []);
+    setAcademicYears(allYears);
 
     if (currentYear) {
       const { data: ayt } = await supabase
@@ -75,46 +78,41 @@ export default function ClassResults() {
         .eq('is_current', true)
         .maybeSingle();
       if (ayt?.term_id) setSelectedTerm(ayt.term_id);
-    }
-    if (currentYear) {
+      else if (termData.length > 0) setSelectedTerm(termData[0].id);
       setSelectedYear(currentYear.id);
+    }
 
-      if (isAdmin) {
-        // Super Admin, Admin, Principal — see all classes in the school
-        const { data: allClasses } = await supabase
-          .from('classes')
+    if (isAdmin) {
+      // Super Admin, Admin, Principal, Head Teacher — see every class in the school (published or not)
+      const { data: allClasses } = await supabase
+        .from('classes')
+        .select('id, name, level, section')
+        .eq('school_id', profile.school_id)
+        .order('name');
+      const classList = allClasses ?? [];
+      setMyClasses(classList);
+      setIsClassTeacher(true);
+      if (classList.length > 0) setSelectedClass(classList[0].id);
+    } else {
+      // Form Masters — the classes they are form master of (any year, so a re-assignment never hides them)
+      const [fmTableRes, fmClassesRes] = await Promise.all([
+        supabase.from('class_teachers')
+          .select('class_id, classes(id, name, level, section)')
+          .eq('teacher_id', profile.id),
+        supabase.from('classes')
           .select('id, name, level, section')
-          .eq('school_id', profile.school_id)
-          .order('name');
-        const classList = allClasses ?? [];
-        setMyClasses(classList);
-        setIsClassTeacher(true);
-        if (classList.length > 0) setSelectedClass(classList[0].id);
-      } else {
-        // Teachers — only Form Master classes
-        const [fmTableRes, fmClassesRes] = await Promise.all([
-          supabase.from('class_teachers')
-            .select('class_id, classes(id, name, level, section)')
-            .eq('teacher_id', profile.id)
-            .eq('academic_year_id', currentYear.id),
-          supabase.from('classes')
-            .select('id, name, level, section')
-            .eq('class_teacher_id', profile.id),
-        ]);
+          .eq('class_teacher_id', profile.id),
+      ]);
 
-        const combined = [
-          ...(fmTableRes.data ?? []).map(d => d.classes),
-          ...(fmClassesRes.data ?? []),
-        ].filter(Boolean);
+      const combined = [
+        ...(fmTableRes.data ?? []).map((d: any) => d.classes),
+        ...(fmClassesRes.data ?? []),
+      ].filter(Boolean);
 
-        const uniqueClasses = [...new Map(combined.map((c: any) => [c.id, c])).values()];
-        setMyClasses(uniqueClasses);
-        setIsClassTeacher(uniqueClasses.length > 0);
-
-        if (uniqueClasses.length > 0) {
-          setSelectedClass((uniqueClasses[0] as any)?.id);
-        }
-      }
+      const uniqueClasses = [...new Map(combined.map((c: any) => [c.id, c])).values()];
+      setMyClasses(uniqueClasses);
+      setIsClassTeacher(uniqueClasses.length > 0);
+      if (uniqueClasses.length > 0) setSelectedClass((uniqueClasses[0] as any)?.id);
     }
     setMetaLoaded(true);
   }
@@ -207,7 +205,7 @@ export default function ClassResults() {
           if (hasRow && !excluded) { aggregate += total; subjectCount++; }
         });
         const average = subjectCount > 0 ? aggregate / subjectCount : 0;
-        return { id: s.id, firstName: s.first_name, lastName: s.last_name, studentId: s.student_id ?? '', scores, aggregate, average, position: 0 };
+        return { id: s.id, firstName: s.first_name, lastName: s.last_name, studentId: s.admission_number ?? '', scores, aggregate, average, position: 0 };
       });
 
       const sorted = [...rows].sort((a, b) => b.average - a.average);
@@ -364,7 +362,7 @@ ${studentRows.map((r, i) => `
                 ? 'View and compile results for any class'
                 : isClassTeacher
                   ? 'Compile and manage results for your class'
-                  : 'Restricted to Form Masters only'}
+                  : 'Restricted to Super Admins, Admins and Form Masters'}
           </p>
         </div>
         {isClassTeacher && (
@@ -441,7 +439,7 @@ ${studentRows.map((r, i) => `
           </div>
           <h3 className="text-lg font-bold text-app-text mb-2">No Access</h3>
           <p className="text-app-text-muted text-sm max-w-sm mx-auto">
-            Class Results are restricted to Form Masters only. You must be assigned as the Form Master of a class to view its results broadsheet.
+            Unpublished class results can only be seen by Super Admins, Admins and the Form Master of the class. Teachers, students and parents see results once they have been published.
           </p>
         </div>
       ) : loading ? (
