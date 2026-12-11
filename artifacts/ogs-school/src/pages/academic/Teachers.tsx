@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Users, Search, Phone, Mail, BadgeCheck, Printer, Eye, ChevronDown } from 'lucide-react';
+import { Users, Search, Phone, Mail, BadgeCheck, Printer, Eye, ChevronDown, UserPlus, EyeOff } from 'lucide-react';
+import Modal from '../../components/common/Modal';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../context/AuthContext';
 import { navigate } from '../../components/hooks/useLocation';
@@ -34,6 +35,13 @@ export default function Teachers() {
   const [currentPage, setCurrentPage] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
   const pageSize = 50;
+  const canAdd = ['super_admin', 'admin', 'principal', 'head_teacher'].includes(profile?.role ?? '');
+  const [addOpen, setAddOpen] = useState(false);
+  const [addSaving, setAddSaving] = useState(false);
+  const [addError, setAddError] = useState('');
+  const [showPw, setShowPw] = useState(false);
+  const emptyForm = { first_name: '', last_name: '', email: '', phone: '', password: '', role: 'teacher' };
+  const [addForm, setAddForm] = useState(emptyForm);
 
   useEffect(() => { loadCurrentYear(); }, [profile]);
   useEffect(() => { loadTeachers(); }, [profile, currentPage, search, deptFilter]);
@@ -63,7 +71,7 @@ export default function Teachers() {
           .from('profiles')
           .select('id, first_name, last_name, email, phone, staff_id, avatar_url, department, employment_type, join_date, is_active', { count: 'exact' })
           .eq('school_id', profile.school_id)
-          .in('role', ['teacher', 'head_teacher'])
+          .in('role', ['teacher', 'head_teacher', 'nur_prim_teacher'])
           .order('first_name');
 
         if (deptFilter) query = query.eq('department', deptFilter);
@@ -121,6 +129,33 @@ export default function Teachers() {
     return matchesSearch && matchesDept;
   });
 
+  async function handleAddTeacher() {
+    if (!addForm.first_name.trim() || !addForm.last_name.trim()) { setAddError('First and last name are required.'); return; }
+    if (!addForm.email.trim()) { setAddError('Email is required.'); return; }
+    if (addForm.password.trim().length < 6) { setAddError('Set an initial password of at least 6 characters.'); return; }
+    setAddSaving(true); setAddError('');
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.access_token) throw new Error('Authentication session not found. Please log out and log in again.');
+      const { data, error } = await supabase.functions.invoke('create-user', {
+        headers: { 'Authorization': `Bearer ${session.access_token}`, 'apikey': import.meta.env.VITE_SUPABASE_ANON_KEY },
+        body: {
+          email: addForm.email.trim(), first_name: addForm.first_name.trim(), last_name: addForm.last_name.trim(),
+          role: addForm.role, phone: addForm.phone.trim() || '', password: addForm.password.trim(), school_id: profile?.school_id,
+        },
+      });
+      if (error) throw error;
+      if (!data?.user) throw new Error(data?.error || 'Failed to create teacher account');
+      cache.invalidate('teachers_');
+      setAddOpen(false); setAddForm(emptyForm);
+      loadTeachers();
+    } catch (err: any) {
+      setAddError(err.message || 'Could not add teacher.');
+    } finally {
+      setAddSaving(false);
+    }
+  }
+
   function handlePrintAll() {
     setPrintTeachers(filtered);
   }
@@ -150,13 +185,47 @@ export default function Teachers() {
           <h2 className="text-xl font-bold text-app-text">Teachers</h2>
           <p className="text-app-text-muted text-sm">{totalCount || teachers.length} teacher{(totalCount || teachers.length) !== 1 ? 's' : ''} on staff</p>
         </div>
+        <div className="flex items-center gap-2 flex-wrap">
+        {canAdd && (
+          <button
+            onClick={() => { setAddError(''); setAddOpen(true); }}
+            className="flex items-center gap-2 bg-app-primary text-white px-4 py-2.5 rounded-xl text-sm font-medium hover:opacity-90 transition-opacity"
+          >
+            <UserPlus className="w-4 h-4" /> Add Teacher
+          </button>
+        )}
         <button
           onClick={handlePrintAll}
           className="flex items-center gap-2 border border-app-border text-app-text-muted hover:bg-app-surface-alt px-4 py-2.5 rounded-xl text-sm font-medium transition-colors"
         >
           <Printer className="w-4 h-4" /> Print ID Cards ({filtered.length})
         </button>
+        </div>
       </div>
+
+      <Modal isOpen={addOpen} onClose={() => setAddOpen(false)} title="Add Teacher" size="lg">
+        <div className="space-y-4">
+          {addError && <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl px-3 py-2">{addError}</div>}
+          <div className="grid grid-cols-2 gap-3">
+            <input className="bg-app-surface text-app-text border border-app-border rounded-xl px-3 py-2.5 text-sm w-full" placeholder="First name" value={addForm.first_name} onChange={e => setAddForm({ ...addForm, first_name: e.target.value })} />
+            <input className="bg-app-surface text-app-text border border-app-border rounded-xl px-3 py-2.5 text-sm w-full" placeholder="Last name" value={addForm.last_name} onChange={e => setAddForm({ ...addForm, last_name: e.target.value })} />
+          </div>
+          <input type="email" className="bg-app-surface text-app-text border border-app-border rounded-xl px-3 py-2.5 text-sm w-full" placeholder="Email address" value={addForm.email} onChange={e => setAddForm({ ...addForm, email: e.target.value })} />
+          <input className="bg-app-surface text-app-text border border-app-border rounded-xl px-3 py-2.5 text-sm w-full" placeholder="Phone number" value={addForm.phone} onChange={e => setAddForm({ ...addForm, phone: e.target.value })} />
+          <div className="relative">
+            <input type={showPw ? 'text' : 'password'} className="bg-app-surface text-app-text border border-app-border rounded-xl px-3 py-2.5 text-sm w-full" placeholder="Set initial password" value={addForm.password} onChange={e => setAddForm({ ...addForm, password: e.target.value })} />
+            <button type="button" onClick={() => setShowPw(!showPw)} className="absolute right-3 top-1/2 -translate-y-1/2 text-app-text-muted">{showPw ? <EyeOff size={16} /> : <Eye size={16} />}</button>
+          </div>
+          <select className="bg-app-surface text-app-text border border-app-border rounded-xl px-3 py-2.5 text-sm w-full" value={addForm.role} onChange={e => setAddForm({ ...addForm, role: e.target.value })}>
+            <option value="teacher">Teacher</option>
+            <option value="nur_prim_teacher">Nursery / Primary Teacher</option>
+          </select>
+          <div className="flex justify-end gap-2 pt-2">
+            <button onClick={() => setAddOpen(false)} className="px-4 py-2.5 rounded-xl text-sm border border-app-border text-app-text-muted">Cancel</button>
+            <button onClick={handleAddTeacher} disabled={addSaving} className="px-4 py-2.5 rounded-xl text-sm font-medium bg-app-primary text-white disabled:opacity-50">{addSaving ? 'Adding...' : 'Add Teacher'}</button>
+          </div>
+        </div>
+      </Modal>
 
       <div className="bg-app-surface rounded-2xl border border-app-border shadow-sm p-4 flex flex-wrap gap-3 items-center">
         <div className="relative flex-1 min-w-[200px]">
