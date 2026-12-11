@@ -87,6 +87,7 @@ const superAdminNav: NavItem[] = [
   { label: 'Sections',              path: '/academic/sections',           icon: LayoutGrid,    group: 'Academics' },
   { label: 'Classrooms',            path: '/academic/classrooms',         icon: Building,      group: 'Academics' },
   { label: 'Assign Subject',        path: '/academic/assign-subject',     icon: BookUser,      group: 'Academics' },
+  { label: 'Teachers',              path: '/academic/teachers',           icon: Users,         group: 'Academics' },
   { label: 'Form Master / Mistress',path: '/academic/assign-class-teacher',icon: UserCog,      group: 'Academics' },
   { label: 'Week Days',             path: '/academic/weekdays',           icon: CalendarCheck, group: 'Academics' },
   { label: 'Timetable',             path: '/timetable',                   icon: Calendar,      group: 'Academics' },
@@ -135,7 +136,6 @@ const superAdminNav: NavItem[] = [
   { label: 'Settings',          path: '/behaviour/settings',  icon: Settings,        group: 'Behaviour' },
 
   // ── HR & Leave ───────────────────────────────────────────────────────────────
-  { label: 'Teachers',            path: '/academic/teachers',          icon: Users,      group: 'HR & Leave' },
   { label: 'Staff List',          path: '/hr/staff-list',              icon: Briefcase,  group: 'HR & Leave' },
   { label: 'Staff Attendance',    path: '/hr/staff-attendance',        icon: UserCheck,  group: 'HR & Leave' },
   { label: 'Attendance Report',   path: '/hr/staff-attendance-report', icon: BarChart2,  group: 'HR & Leave' },
@@ -423,6 +423,7 @@ const principalNav: NavItem[] = [
   { label: 'Classes',               path: '/classes',                     icon: GraduationCap, group: 'Academics' },
   { label: 'Subjects',              path: '/subjects',                    icon: BookOpen,      group: 'Academics' },
   { label: 'Assign Subject',        path: '/academic/assign-subject',     icon: BookUser,      group: 'Academics' },
+  { label: 'Teachers',              path: '/academic/teachers',           icon: Users,         group: 'Academics' },
   { label: 'Form Master / Mistress',path: '/academic/assign-class-teacher',icon: UserCog,      group: 'Academics' },
   { label: 'Timetable',             path: '/timetable',                   icon: Calendar,      group: 'Academics' },
   { label: 'Group Timetable',       path: '/group-timetable',             icon: LayoutGrid,    group: 'Academics' },
@@ -461,7 +462,6 @@ const principalNav: NavItem[] = [
   { label: 'Domain Report',    path: '/behaviour/domain-report',   icon: BarChart,    group: 'Behaviour' },
 
   // ── HR & Leave ───────────────────────────────────────────────────────────────
-  { label: 'Teachers',          path: '/academic/teachers',          icon: Users,         group: 'HR & Leave' },
   { label: 'Staff List',        path: '/hr/staff-list',              icon: Briefcase,     group: 'HR & Leave' },
   { label: 'Staff Attendance',  path: '/hr/staff-attendance',        icon: UserCheck,     group: 'HR & Leave' },
   { label: 'Attendance Report', path: '/hr/staff-attendance-report', icon: BarChart2,     group: 'HR & Leave' },
@@ -542,6 +542,7 @@ const headTeacherNav: NavItem[] = [
   { label: 'Classes',               path: '/classes',                     icon: GraduationCap, group: 'Academics' },
   { label: 'Subjects',              path: '/subjects',                    icon: BookOpen,      group: 'Academics' },
   { label: 'Assign Subject',        path: '/academic/assign-subject',     icon: BookUser,      group: 'Academics' },
+  { label: 'Teachers',              path: '/academic/teachers',           icon: Users,         group: 'Academics' },
   { label: 'Form Master / Mistress',path: '/academic/assign-class-teacher',icon: UserCog,      group: 'Academics' },
   { label: 'Timetable',             path: '/timetable',                   icon: Calendar,      group: 'Academics' },
   { label: 'Group Timetable',       path: '/group-timetable',             icon: LayoutGrid,    group: 'Academics' },
@@ -588,7 +589,6 @@ const headTeacherNav: NavItem[] = [
   { label: 'Domain Report',    path: '/behaviour/domain-report',   icon: BarChart,      group: 'Behaviour' },
 
   // ── HR (view) ────────────────────────────────────────────────────────────────
-  { label: 'Teachers',          path: '/academic/teachers',          icon: Users,         group: 'HR' },
   { label: 'Staff List',        path: '/hr/staff-list',              icon: Briefcase,     group: 'HR' },
 
   { label: 'Apply Leave',         path: '/hr/apply-leave',             icon: ClipboardList, group: 'HR' },
