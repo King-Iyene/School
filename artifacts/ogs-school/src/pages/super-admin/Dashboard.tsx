@@ -125,7 +125,8 @@ function formatDate(dateStr: string): string {
 
 export default function SuperAdminDashboard() {
   const { profile } = useAuth();
-  const { settings } = useTenantSettings();
+  const { settings, isFeatureEnabled } = useTenantSettings();
+  const hrEnabled = isFeatureEnabled('hr_payroll');
 
   const [stats, setStats] = useState<StatsData>({
     students: 0,
@@ -1030,12 +1031,14 @@ export default function SuperAdminDashboard() {
           >
             <Megaphone className="w-4 h-4" /> Post Announcement
           </button>
+          {hrEnabled && (
           <button
             onClick={() => navigate("/hr/approve-leave")}
             className="inline-flex items-center gap-2 px-4 py-2 bg-app-surface-alt hover:bg-app-border text-app-text text-sm font-medium rounded-xl transition-colors border border-app-border"
           >
             <ClipboardCheck className="w-4 h-4" /> Approve Leave Requests
           </button>
+          )}
           <button
             onClick={() => navigate("/events")}
             className="inline-flex items-center gap-2 px-4 py-2 bg-app-primary text-white text-sm font-medium rounded-xl hover:opacity-90 transition-colors"
@@ -1102,6 +1105,8 @@ export default function SuperAdminDashboard() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6">
         {resolvedLayout
           .filter((w) => w.visible)
+          // Staff attendance / leave approvals are part of the HR module (not on the Starter or Premium plan)
+          .filter((w) => hrEnabled || (w.id !== 'attendance-progress' && w.id !== 'staff-authorizations'))
           .map((w) => {
             const widgetDef = DASHBOARD_WIDGETS.find((d) => d.id === w.id);
             const spanClass = SPAN_CLASS[widgetDef?.span ?? 12];
