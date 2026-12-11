@@ -2,6 +2,7 @@ import { useEffect, useState, useRef } from 'react';
 import { ArrowLeft, Mail, Phone, MapPin, Calendar, BookOpen, GraduationCap, Award, User, Printer, Clock, CreditCard as Edit2, Save, Shield, Trash2, Building2, Crown, Home } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../context/AuthContext';
+import { useTenantSettings } from '../../context/TenantContext';
 import StaffIDCardPrint from '../../components/print/StaffIDCardPrint';
 import PhotoUpload from '../../components/common/PhotoUpload';
 import Modal from '../../components/common/Modal';
@@ -47,6 +48,9 @@ const inputCls = 'bg-app-surface text-app-text w-full border border-app-border r
 export default function TeacherProfileView() {
   const teacherId = getIdFromUrl();
   const { profile: viewer } = useAuth();
+  const { isFeatureEnabled } = useTenantSettings();
+  // Payroll, committees, staff attendance, leave and accommodation are HR-module tabs (Enterprise plan)
+  const visibleTabs = isFeatureEnabled('hr_payroll') ? TABS : TABS.filter(t => ['overview', 'qualifications', 'classes'].includes(t.key));
   const isAdmin = viewer?.role === 'super_admin' || viewer?.role === 'admin' || viewer?.role === 'principal';
 
   const [teacher, setTeacher] = useState<any>(null);
@@ -240,7 +244,7 @@ export default function TeacherProfileView() {
           });
         }
       }
-      navigate('/hr/staff-list');
+      navigate(isFeatureEnabled('hr_payroll') ? '/hr/staff-list' : '/academic/teachers');
     } catch (err: any) {
       alert('Error deleting staff member: ' + err.message);
     } finally {
@@ -410,7 +414,7 @@ export default function TeacherProfileView() {
           </div>
 
           <div className="flex gap-1 overflow-x-auto pb-1">
-            {TABS.map(t => (
+            {visibleTabs.map(t => (
               <button key={t.key} onClick={() => handleTabChange(t.key)}
                 className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-medium transition-colors whitespace-nowrap ${tab === t.key ? 'bg-app-primary text-white' : 'text-app-text-muted hover:bg-app-surface-alt'}`}>
                 <t.icon className="w-3.5 h-3.5" />{t.label}
