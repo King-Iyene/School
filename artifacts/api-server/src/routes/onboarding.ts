@@ -126,6 +126,48 @@ ${detailsBox([
   }
 }
 
+/**
+ * Read-only check of the welcome-email setup: is the Resend key present, which sender is used,
+ * and is that sender's domain verified in Resend. Exposes no secrets (booleans and domain names).
+ * Open /api/onboarding/email-health in a browser to see why welcome emails aren't arriving.
+ */
+router.get("/onboarding/email-health", async (_req, res) => {
+  const apiKey = process.env.RESEND_API_KEY;
+  const senderDomain = (/<([^>]+)>/.exec(ONBOARDING_FROM)?.[1] ?? ONBOARDING_FROM).split("@")[1]?.trim().toLowerCase() ?? "";
+  const out: Record<string, unknown> = {
+    resendKeyConfigured: !!apiKey,
+    sender: ONBOARDING_FROM,
+    senderDomain,
+    senderIsCustom: !!process.env.ONBOARDING_FROM_EMAIL,
+    loginUrl: `${APP_BASE_URL}/login`,
+  };
+  if (!apiKey) {
+    out.problem = "RESEND_API_KEY is not set on this server (set it for Production on school-api-server and redeploy).";
+    return res.status(200).json(out);
+  }
+  try {
+    const r = await fetch("https://api.resend.com/domains", { headers: { Authorization: `Bearer ${apiKey}` } });
+    if (r.status === 401 || r.status === 403) {
+      const body = (await r.json().catch(() => ({}))) as { message?: string };
+      out.domainCheck = `Could not list domains (${r.status}: ${body.message ?? "restricted key"}). The key may be send-only; this is fine if sending works.`;
+      if (r.status === 401) out.problem = "Resend rejected the API key (invalid). Create a new key in Resend and update RESEND_API_KEY.";
+      return res.status(200).json(out);
+    }
+    const body = (await r.json().catch(() => ({}))) as { data?: { name: string; status: string }[] };
+    const domains = body.data ?? [];
+    out.domains = domains.map((d) => ({ name: d.name, status: d.status }));
+    const match = domains.find((d) => d.name.toLowerCase() === senderDomain);
+    out.senderDomainStatus = match?.status ?? "not found in this Resend account";
+    if (!match || match.status !== "verified") {
+      out.problem = `The sender domain "${senderDomain}" is not verified in Resend, so welcome emails are rejected. ` +
+        `Set ONBOARDING_FROM_EMAIL on school-api-server to an address on a verified domain${domains.some((d) => d.status === "verified") ? ` (verified: ${domains.filter((d) => d.status === "verified").map((d) => d.name).join(", ")})` : ""} and redeploy.`;
+    }
+  } catch (err: any) {
+    out.domainCheck = `Could not reach Resend: ${err?.message ?? "unknown error"}`;
+  }
+  return res.status(200).json(out);
+});
+
 router.post("/onboarding/register", async (req, res) => {
   const {
     schoolName, subdomain, adminFirstName, adminLastName, adminEmail, plan, paystackReference,
