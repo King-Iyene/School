@@ -59,7 +59,7 @@ export default function ResultsHub() {
 
   const isAdmin = profile?.role === 'super_admin' || profile?.role === 'admin' || profile?.role === 'principal' || profile?.role === 'head_teacher';
   const isPrincipal = profile?.role === 'super_admin' || profile?.role === 'principal';
-  const canPublish = isAdmin || profile?.role === 'teacher';
+  const canPublish = isAdmin || profile?.role === 'teacher' || profile?.role === 'nur_prim_teacher';
   const isFormTeacher = !!profile?.id && classTeacherId === profile.id;
   const canEditTermSettings = isAdmin || profile?.role === 'accountant';
   const canEditFormTeacherComment = isAdmin || isFormTeacher;
@@ -76,20 +76,27 @@ export default function ResultsHub() {
 
   async function loadFilters() {
     if (!profile?.school_id) return;
-    const isPrivileged = ['super_admin', 'admin', 'principal'].includes(profile?.role ?? '');
+    const isPrivileged = ['super_admin', 'admin', 'principal', 'head_teacher'].includes(profile?.role ?? '');
 
     const classQuery = isPrivileged
       ? supabase.from('classes').select('id, name, level, section').eq('school_id', profile.school_id).order('name')
       : supabase.from('classes').select('id, name, level, section').eq('school_id', profile.school_id).eq('class_teacher_id', profile.id).order('name');
+    // Form-master assignments can also live in class_teachers
+    const ctPromise = isPrivileged ? null : supabase.from('class_teachers').select('classes(id, name, level, section)').eq('teacher_id', profile.id);
 
-    const [yRes, tRes, cRes] = await Promise.all([
+    const [yRes, tRes, cRes, ctRes] = await Promise.all([
       supabase.from('academic_years').select('id, name, is_current').eq('school_id', profile.school_id).order('name', { ascending: false }),
       supabase.from('terms').select('id, name').order('name'),
       classQuery,
+      ctPromise ?? Promise.resolve({ data: [] as any[] }),
     ]);
     setYears((yRes.data ?? []).map((y: any) => ({ id: y.id, name: y.name })));
     setTerms((tRes.data ?? []).map((t: any) => ({ id: t.id, name: t.name })));
-    const loadedClasses = (cRes.data ?? []).map((c: any) => ({
+    const mergedClasses = [...new Map([
+      ...(cRes.data ?? []),
+      ...((ctRes.data ?? []) as any[]).map((d: any) => d.classes),
+    ].filter(Boolean).map((c: any) => [c.id, c])).values()];
+    const loadedClasses = mergedClasses.map((c: any) => ({
       id: c.id,
       name: c.name || `${c.level ?? ''}${c.section ? '-' + c.section : ''}`,
     }));
@@ -300,8 +307,8 @@ export default function ResultsHub() {
     );
   }
 
-  const isPrivileged = ['super_admin', 'admin', 'principal'].includes(profile?.role ?? '');
-  const isTeacher = profile?.role === 'teacher';
+  const isPrivileged = ['super_admin', 'admin', 'principal', 'head_teacher'].includes(profile?.role ?? '');
+  const isTeacher = profile?.role === 'teacher' || profile?.role === 'nur_prim_teacher';
   const hasNoAccess = !isPrivileged && !isTeacher;
   const isTeacherWithNoClass = isTeacher && classes.length === 0;
 

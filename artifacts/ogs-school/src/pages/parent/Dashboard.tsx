@@ -3,6 +3,7 @@ import { Users, Award, UserCheck, DollarSign, BookOpen, Plus, Search, X, AlertCi
 import StatCard from '../../components/common/StatCard';
 import DashboardCalendar from '../../components/dashboard/DashboardCalendar';
 import { supabase } from '../../lib/supabase';
+import { keepPublished } from '../../lib/publishedResults';
 import { useAuth } from '../../context/AuthContext';
 import { navigate } from '../../components/hooks/useLocation';
 import { createPortal } from 'react-dom';
@@ -67,11 +68,11 @@ export default function ParentDashboard() {
     const childStats: Record<string, ChildStats> = {};
     for (const child of childProfiles) {
       const [gradeRes, attRes, enrollRes] = await Promise.all([
-        supabase.from('grades').select('total_score').eq('student_id', child.id).order('updated_at', { ascending: false }).limit(5),
+        supabase.from('grades').select('total_score, class_id, term_id, academic_year_id').eq('student_id', child.id).order('updated_at', { ascending: false }).limit(50),
         supabase.from('student_attendance').select('status').eq('student_id', child.id),
         supabase.from('student_enrollments').select('*, classes(name, level, section)').eq('student_id', child.id).eq('status', 'active').maybeSingle(),
       ]);
-      const grades = gradeRes.data ?? [];
+      const grades = (await keepPublished((gradeRes.data ?? []) as any[])).slice(0, 5);
       const att = attRes.data ?? [];
       const avg = grades.length > 0 ? Math.round(grades.reduce((s: number, g: any) => s + (g.total_score || 0), 0) / grades.length) : 0;
       const presentCount = att.filter((a: any) => a.status === 'present').length;

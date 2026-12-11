@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../../lib/supabase';
+import { keepPublished } from '../../lib/publishedResults';
 import { useAuth } from '../../context/AuthContext';
 
 export default function ParentGrades() {
@@ -54,7 +55,8 @@ export default function ParentGrades() {
     const isExcluded = (g: any) => exclusions.some((e: any) =>
       e.subject_id === g.subject_id && e.academic_year_id === g.academic_year_id &&
       (e.term_id == null || e.term_id === g.term_id));
-    const rows = (gradesRes.data ?? []).map(g => ({ ...g, _excluded: isExcluded(g) }));
+    const published = await keepPublished((gradesRes.data ?? []) as any[]);
+    const rows = published.map(g => ({ ...g, _excluded: isExcluded(g) }));
     setGrades(rows);
     setLoading(false);
   }
