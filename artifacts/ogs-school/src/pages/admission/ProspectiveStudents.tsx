@@ -902,7 +902,7 @@ export default function ProspectiveStudents() {
               </div>
               <div className="flex gap-3 pt-2 border-t border-app-border">
                 <button onClick={()=>setExamModal(null)} className="flex-1 px-4 py-2.5 border border-app-border text-app-text-muted rounded-xl text-sm font-medium hover:bg-app-surface-alt transition-colors">Cancel</button>
-                <button onClick={saveExamResult} disabled={examSaving} className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-sm font-medium transition-colors disabled:opacity-50">
+                <button onClick={saveExamResult} disabled={examSaving} className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-sm font-medium transition-colors disabled:opacity-50">
                   {examSaving?'Saving…':'Save Exam Result & Move to Interview Stage'}
                 </button>
               </div>

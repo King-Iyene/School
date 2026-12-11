@@ -541,7 +541,7 @@ export default function SuperAdminDashboard() {
   const profitPositive = totalIncome - totalExpense >= 0;
 
   const statTiles: { label: string; value: number; icon: typeof GraduationCap; color: string }[] = [
-    { label: "Students", value: stats.students, icon: GraduationCap, color: "#2A0A5C" },
+    { label: "Students", value: stats.students, icon: GraduationCap, color: "#7c3aed" },
     { label: "Teachers", value: stats.teachers, icon: Users, color: "#B679F5" },
     { label: "Parents", value: stats.parents, icon: UserCheck, color: "#0d9488" },
     { label: "Staff", value: stats.staffs, icon: School, color: "#d97706" },

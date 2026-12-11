@@ -296,7 +296,7 @@ export default function Settings() {
             <button
               onClick={handleChangePassword}
               disabled={pwSaving || !pwForm.current || !pwForm.newPw || !pwForm.confirm}
-              className="flex items-center gap-2 bg-amber-500 hover:bg-amber-600 text-white px-5 py-2.5 rounded-xl text-sm font-medium transition-colors disabled:opacity-50"
+              className="flex items-center gap-2 bg-amber-600 hover:bg-amber-700 text-white px-5 py-2.5 rounded-xl text-sm font-medium transition-colors disabled:opacity-50"
             >
               <KeyRound className="w-4 h-4" />
               {pwSaving ? 'Saving...' : 'Save Password'}

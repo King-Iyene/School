@@ -278,15 +278,15 @@ function AppContent() {
   const publicPaths = ['/apply', '/admission', '/admission-payment', '/schedule-exam', '/application-status', '/home', '/onboarding'];
   if (publicPaths.includes(path)) {
     if (path === '/apply') { navigate('/admission'); return null; }
-    if (path === '/admission') return <AdmissionForm />;
-    if (path === '/admission-payment') return <AdmissionPayment />;
-    if (path === '/schedule-exam') return <ExamScheduling />;
-    if (path === '/application-status') return <ApplicationStatus />;
-    if (path === '/home') return <Landing />;
-    if (path === '/onboarding') return <Onboarding />;
+    if (path === '/admission') return <div className="force-light"><AdmissionForm /></div>;
+    if (path === '/admission-payment') return <div className="force-light"><AdmissionPayment /></div>;
+    if (path === '/schedule-exam') return <div className="force-light"><ExamScheduling /></div>;
+    if (path === '/application-status') return <div className="force-light"><ApplicationStatus /></div>;
+    if (path === '/home') return <div className="force-light"><Landing /></div>;
+    if (path === '/onboarding') return <div className="force-light"><Onboarding /></div>;
   }
 
-  if (path === '/' && !user) return <Landing />;
+  if (path === '/' && !user) return <div className="force-light"><Landing /></div>;
 
   if (loading) {
     return (
@@ -300,11 +300,11 @@ function AppContent() {
   }
 
   if (passwordRecovery) {
-    return <SetPassword />;
+    return <div className="force-light"><SetPassword /></div>;
   }
 
   if (mfaRequired) {
-    return <MfaChallenge />;
+    return <div className="force-light"><MfaChallenge /></div>;
   }
 
   if (!user || !profile) {
@@ -315,7 +315,7 @@ function AppContent() {
         window.history.replaceState({}, '', '/login');
       }
     }
-    return <Login />;
+    return <div className="force-light"><Login /></div>;
   }
 
   const role = profile.role;
