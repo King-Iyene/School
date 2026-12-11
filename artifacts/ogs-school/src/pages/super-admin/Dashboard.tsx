@@ -612,7 +612,7 @@ export default function SuperAdminDashboard() {
                       <span className="w-2 h-2 rounded-full" style={{ backgroundColor: row.color }} />
                       {row.label}
                     </span>
-                    <span className="text-app-text-muted">{row.value} of {totalStaffMarked} \u00b7 {pct}%</span>
+                    <span className="text-app-text-muted">{row.value} of {totalStaffMarked} · {pct}%</span>
                   </div>
                   <div className="h-2 rounded-full bg-app-surface-alt overflow-hidden">
                     <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, backgroundColor: row.color }} />
@@ -640,7 +640,7 @@ export default function SuperAdminDashboard() {
           )}
         </div>
         {loadingLeaves ? (
-          <div className="px-5 py-6 text-center text-app-text-muted text-sm">Loading\u2026</div>
+          <div className="px-5 py-6 text-center text-app-text-muted text-sm">Loading…</div>
         ) : pendingLeaves.length === 0 ? (
           <div className="px-5 py-6 text-center text-app-text-muted text-sm">No pending approvals right now.</div>
         ) : (
@@ -668,7 +668,7 @@ export default function SuperAdminDashboard() {
                     </span>
                   </div>
                   <p className="text-xs text-app-text-muted mt-2 ml-12 line-clamp-2">
-                    {formatDate(leave.from_date)} \u2013 {formatDate(leave.to_date)}{leave.reason ? ` \u00b7 ${leave.reason}` : ''}
+                    {formatDate(leave.from_date)} – {formatDate(leave.to_date)}{leave.reason ? ` \u00b7 ${leave.reason}` : ''}
                   </p>
                   <div className="flex items-center gap-2 mt-3 ml-12">
                     <button
@@ -1056,13 +1056,13 @@ export default function SuperAdminDashboard() {
         <div className="relative flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div>
             <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-wider uppercase text-app-primary mb-3">
-              <Radio className="w-3 h-3" /> Leadership Command Console \u00b7 {settings.school_name || "School Portal"}
+              <Radio className="w-3 h-3" /> Leadership Command Console · {settings.school_name || "School Portal"}
             </span>
             <h1 className="text-2xl sm:text-3xl font-bold text-app-text">
               Welcome back{profile?.first_name ? `, ${profile.first_name}` : ""}
             </h1>
             <p className="text-app-text-muted mt-1.5 text-sm max-w-lg">
-              {MONTH_NAMES[new Date().getMonth()]} {new Date().getFullYear()} \u2014 {totalHeadcount.toLocaleString()} people across your school portal today.
+              {MONTH_NAMES[new Date().getMonth()]} {new Date().getFullYear()} — {totalHeadcount.toLocaleString()} people across your school portal today.
             </p>
           </div>
 
