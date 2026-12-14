@@ -30,7 +30,8 @@ interface ClassOption { id: string; name: string; level: string; section: string
 
 const GENDERS = ['male', 'female', 'other'];
 const STATUSES = ['active', 'inactive', 'graduated', 'transferred'];
-const DEFAULT_SECTIONS = ['A', 'B', 'C', 'D', 'E'];
+const DEFAULT_SECTIONS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K'];
+const NO_SECTION = '__none__';
 
 const emptyForm = {
   admission_number: '', first_name: '', last_name: '', class_id: '',
@@ -408,21 +409,22 @@ export default function StudentsPage() {
             <div>
               <label className="block text-sm font-medium text-app-text mb-1">Section</label>
               <select
-                value={form.section}
+                value={form.class_id ? (classes.find(c => c.id === form.class_id)?.section || NO_SECTION) : form.section}
                 onChange={e => {
-                  const section = e.target.value;
-                  const matched = classes.find(c => c.level === formLevel && c.section === section);
+                  const picked = e.target.value;
+                  const section = picked === NO_SECTION ? '' : picked;
+                  const matched = classes.find(c => c.level === formLevel && (c.section || '') === section);
                   setForm(f => ({ ...f, section, class_id: matched?.id ?? '' }));
                 }}
                 className={`${inputCls} bg-app-surface`}
                 disabled={!formLevel}
               >
                 <option value="">Select section</option>
-                {(classes.filter(c => c.level === formLevel).map(c => c.section).length > 0
-                  ? classes.filter(c => c.level === formLevel).map(c => c.section)
+                {(classes.some(c => c.level === formLevel)
+                  ? [...new Set(classes.filter(c => c.level === formLevel).map(c => c.section || NO_SECTION))]
                   : DEFAULT_SECTIONS
                 ).map(sec => (
-                  <option key={sec} value={sec}>{sec}</option>
+                  <option key={sec} value={sec}>{sec === NO_SECTION ? 'None' : sec}</option>
                 ))}
               </select>
             </div>

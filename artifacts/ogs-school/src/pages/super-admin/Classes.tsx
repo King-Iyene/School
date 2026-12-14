@@ -6,7 +6,7 @@ import { Class, Profile, AcademicYear } from '../../lib/types';
 import Modal from '../../components/common/Modal';
 
 const LEVELS = ['JSS1', 'JSS2', 'JSS3', 'SS1', 'SS2', 'SS3'];
-const SECTIONS = ['A', 'B', 'C', 'D', 'E'];
+const SECTIONS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K'];
 
 const levelColors: Record<string, string> = {
   JSS1: 'bg-blue-100 text-blue-700',
@@ -70,7 +70,7 @@ export default function Classes() {
 
   function openEdit(c: Class) {
     setEditClass(c);
-    setForm({ name: c.name, level: c.level, section: c.section, class_teacher_id: c.class_teacher_id ?? '', capacity: String(c.capacity), academic_year_id: c.academic_year_id ?? '' });
+    setForm({ name: c.name, level: c.level, section: c.section ?? '', class_teacher_id: c.class_teacher_id ?? '', capacity: String(c.capacity), academic_year_id: c.academic_year_id ?? '' });
     setSaveError('');
     setShowModal(true);
   }
@@ -223,6 +223,7 @@ export default function Classes() {
             <div>
               <label className="block text-sm font-medium text-app-text mb-1">Section</label>
               <select value={form.section} onChange={e => setForm({ ...form, section: e.target.value })} className={inputCls}>
+                <option value="">None</option>
                 {SECTIONS.map(s => <option key={s} value={s}>{s}</option>)}
               </select>
             </div>
