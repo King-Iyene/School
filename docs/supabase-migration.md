@@ -25,7 +25,7 @@ Plan for a short maintenance window: users are signed out once, and writes must 
 Put the school portal in maintenance (or just pick a quiet time) so nothing changes between the dump and the switch.
 
 ## 2. Database + auth users
-On Windows (PowerShell) use `$env:OLD_DB_URL = '...'` and `.\scripts\supabase-migrate.ps1 dump|restore` instead of the bash lines below. `supabase db dump` needs Docker Desktop running. Use the **Session pooler** connection strings (Dashboard -> Connect); the direct `db.<ref>.supabase.co` host is IPv6-only and often fails.
+No Docker? Use `.\scripts\supabase-migrate-pgdump.ps1 dump|restore` (needs only `pg_dump` and `psql`). On Windows (PowerShell) otherwise use `$env:OLD_DB_URL = '...'` and `.\scripts\supabase-migrate.ps1 dump|restore` instead of the bash lines below. `supabase db dump` needs Docker Desktop running. Use the **Session pooler** connection strings (Dashboard -> Connect); the direct `db.<ref>.supabase.co` host is IPv6-only and often fails.
 ```bash
 export OLD_DB_URL='postgresql://...old...'
 export NEW_DB_URL='postgresql://...new...'
