@@ -32,14 +32,24 @@ function Read-Secret([string]$prompt) {
   $ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
   try { return [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr).Trim() } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr) }
 }
+# A usable connection string looks like postgresql://user:password@host:port/postgres (no quotes, no spaces, no [YOUR-PASSWORD] placeholder)
+function Test-DbUrl([string]$u) { return ($u -match '^postgres(ql)?://[^\s''"]+@[^\s''"]+/[^\s''"]+$') -and ($u -notmatch '\[YOUR-PASSWORD\]') }
+function Get-DbUrl([string]$name, [string]$label) {
+  $cur = [Environment]::GetEnvironmentVariable($name, 'Process')
+  if ($cur -and (Test-DbUrl $cur)) { return $cur }
+  if ($cur) { Write-Host "$name is set but is not a valid connection string - ignoring it." }
+  $v = Read-Secret "Paste the $label project connection string (input is hidden), then press Enter"
+  if (-not (Test-DbUrl $v)) { throw "That is not a valid connection string. It must look like postgresql://postgres.<ref>:<password>@<host>:5432/postgres - with your real password instead of [YOUR-PASSWORD], and no quotes." }
+  [Environment]::SetEnvironmentVariable($name, $v, 'Process')
+  return $v
+}
 function Run([string]$what, [scriptblock]$cmd) {
   & $cmd
   if ($LASTEXITCODE -ne 0) { throw "$what failed (exit $LASTEXITCODE)" }
 }
 
 if ($Action -eq 'dump') {
-  if (-not $env:OLD_DB_URL) { $env:OLD_DB_URL = Read-Secret 'Paste the OLD project connection string (input is hidden), then press Enter' }
-  if (-not $env:OLD_DB_URL) { throw 'No old connection string given' }
+  $null = Get-DbUrl 'OLD_DB_URL' 'OLD'
   New-Item -ItemType Directory -Force -Path $dir | Out-Null
 
   # SQL that writes CREATE POLICY / CREATE TRIGGER statements for objects living outside the public schema.
@@ -61,8 +71,7 @@ select pg_get_triggerdef(t.oid) || ';' from pg_trigger t join pg_class c on c.oi
   Write-Host "Dump written to $dir (contains user data and password hashes - keep it private, delete when done)."
 }
 else {
-  if (-not $env:NEW_DB_URL) { $env:NEW_DB_URL = Read-Secret 'Paste the NEW project connection string (input is hidden), then press Enter' }
-  if (-not $env:NEW_DB_URL) { throw 'No new connection string given' }
+  $null = Get-DbUrl 'NEW_DB_URL' 'NEW'
   if (-not (Test-Path "$dir\data-public.sql")) { throw "No dump in $dir - run '.\scripts\supabase-migrate-pgdump.ps1 dump' first" }
   $ok = Read-Host 'Restore into the NEW project now? It must be a new, empty project. [y/N]'
   if ($ok -ne 'y') { exit 1 }
