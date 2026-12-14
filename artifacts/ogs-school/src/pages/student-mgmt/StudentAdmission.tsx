@@ -10,7 +10,12 @@ import { schoolCodeFromName } from '../../lib/schoolCode';
 interface Class {
   id: string;
   name: string;
+  section?: string | null;
 }
+
+// Sentinel ids for the section dropdown: the class's own section letter (when no Sections records exist) / no section
+const CLASS_SECTION_ID = '__class_section__';
+const NO_SECTION_ID = '__none__';
 
 interface Section {
   id: string;
@@ -149,16 +154,27 @@ export default function StudentAdmission() {
 
   useEffect(() => {
     if (form.class_id) {
-      setFilteredSections(sections.filter((s) => s.class_id === form.class_id));
-      setForm((prev) => ({ ...prev, section_id: '' }));
+      const own = sections.filter((s) => s.class_id === form.class_id);
+      const cls = classes.find((c) => c.id === form.class_id);
+      if (own.length > 0) {
+        setFilteredSections(own);
+        setForm((prev) => ({ ...prev, section_id: '' }));
+      } else if (cls?.section) {
+        // No Sections records for this class: the class itself is the section (e.g. "JSS1 A" -> A)
+        setFilteredSections([{ id: CLASS_SECTION_ID, name: cls.section, class_id: cls.id }]);
+        setForm((prev) => ({ ...prev, section_id: CLASS_SECTION_ID }));
+      } else {
+        setFilteredSections([]);
+        setForm((prev) => ({ ...prev, section_id: NO_SECTION_ID }));
+      }
     } else {
       setFilteredSections([]);
     }
-  }, [form.class_id, sections]);
+  }, [form.class_id, sections, classes]);
 
   async function fetchReferenceData() {
     const [classRes, sectionRes, yearRes] = await Promise.all([
-      supabase.from('classes').select('id, name').order('name'),
+      supabase.from('classes').select('id, name, section').order('name'),
       supabase.from('sections').select('id, name, class_id').order('name'),
       supabase.from('academic_years').select('id').eq('school_id', profile?.school_id ?? '').eq('is_current', true).maybeSingle(),
     ]);
@@ -280,7 +296,7 @@ export default function StudentAdmission() {
           address: form.address || null,
           city: form.city || null,
           class_id: form.class_id || null,
-          section_id: form.section_id || null,
+          section_id: realSectionId || null,
           roll_number: form.roll_number || null,
           admission_date: form.admission_date || null,
           guardian_name: form.guardian_name || null,
@@ -307,7 +323,7 @@ export default function StudentAdmission() {
         first_name: form.first_name.trim(),
         last_name: form.last_name.trim(),
         class_id: form.class_id || null,
-        section: sections.find(s => s.id === form.section_id)?.name || null,
+        section: selectedSectionName,
         date_of_birth: form.date_of_birth || null,
         gender: form.gender || null,
         blood_group: form.blood_group || null,
@@ -388,6 +404,9 @@ export default function StudentAdmission() {
     setParentResults([]);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
+
+  const realSectionId = form.section_id && !form.section_id.startsWith('__') ? form.section_id : '';
+  const selectedSectionName = form.section_id === NO_SECTION_ID ? null : (filteredSections.find((s) => s.id === form.section_id)?.name || null);
 
   function updateField(field: keyof FormData, value: string) {
     setForm((prev) => ({ ...prev, [field]: value }));
@@ -618,6 +637,7 @@ export default function StudentAdmission() {
                     {s.name}
                   </option>
                 ))}
+                <option value={NO_SECTION_ID}>None</option>
               </select>
             </div>
             <div>
