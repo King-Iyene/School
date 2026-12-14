@@ -12,6 +12,8 @@
 param([Parameter(Mandatory = $true)][ValidateSet('dump', 'restore')][string]$Action)
 $ErrorActionPreference = 'Stop'
 $dir = if ($env:MIGRATION_DIR) { $env:MIGRATION_DIR } else { '.\migration-dump' }
+# .NET file calls resolve relative paths against the process folder, not PowerShell's current folder -> use an absolute path
+if (-not [IO.Path]::IsPathRooted($dir)) { $dir = Join-Path (Get-Location).Path $dir }
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 
 # Find the PostgreSQL tools even when they are not on PATH (default Windows install locations, newest version first)
