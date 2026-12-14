@@ -12,6 +12,15 @@
 param([Parameter(Mandatory = $true)][ValidateSet('dump', 'restore')][string]$Action)
 $ErrorActionPreference = 'Stop'
 $dir = if ($env:MIGRATION_DIR) { $env:MIGRATION_DIR } else { '.\migration-dump' }
+# Optional: read OLD_DB_URL / NEW_DB_URL from a local, git-ignored file named .migration-urls (one KEY=value per line, no quotes needed)
+$cfgFile = Join-Path (Get-Location).Path '.migration-urls'
+if (Test-Path $cfgFile) {
+  foreach ($line in [IO.File]::ReadAllLines($cfgFile)) {
+    if ($line -match '^\s*(OLD_DB_URL|NEW_DB_URL)\s*=\s*(.+?)\s*$') {
+      [Environment]::SetEnvironmentVariable($Matches[1], $Matches[2].Trim('"', "'"), 'Process')
+    }
+  }
+}
 # .NET file calls resolve relative paths against the process folder, not PowerShell's current folder -> use an absolute path
 if (-not [IO.Path]::IsPathRooted($dir)) { $dir = Join-Path (Get-Location).Path $dir }
 $utf8 = New-Object System.Text.UTF8Encoding($false)
