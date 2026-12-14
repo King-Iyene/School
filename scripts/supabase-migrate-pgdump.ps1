@@ -14,6 +14,13 @@ $ErrorActionPreference = 'Stop'
 $dir = if ($env:MIGRATION_DIR) { $env:MIGRATION_DIR } else { '.\migration-dump' }
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 
+# Find the PostgreSQL tools even when they are not on PATH (default Windows install locations, newest version first)
+if (-not (Get-Command pg_dump -ErrorAction SilentlyContinue)) {
+  $bin = Get-ChildItem 'C:\Program Files\PostgreSQL', 'C:\Program Files (x86)\PostgreSQL' -Directory -ErrorAction SilentlyContinue |
+    Sort-Object { [int]($_.Name -replace '\D', '') } -Descending |
+    ForEach-Object { Join-Path $_.FullName 'bin' } | Where-Object { Test-Path (Join-Path $_ 'pg_dump.exe') } | Select-Object -First 1
+  if ($bin) { $env:Path += ";$bin"; Write-Host "Using PostgreSQL tools from $bin" }
+}
 foreach ($tool in 'pg_dump', 'psql') {
   if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) { throw "$tool not found on PATH - install the PostgreSQL command line tools and reopen PowerShell" }
 }
