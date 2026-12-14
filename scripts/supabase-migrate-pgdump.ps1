@@ -24,13 +24,20 @@ if (-not (Get-Command pg_dump -ErrorAction SilentlyContinue)) {
 foreach ($tool in 'pg_dump', 'psql') {
   if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) { throw "$tool not found on PATH - install the PostgreSQL command line tools and reopen PowerShell" }
 }
+# Prompts for a value without echoing it (so a password is not left on screen)
+function Read-Secret([string]$prompt) {
+  $secure = Read-Host $prompt -AsSecureString
+  $ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
+  try { return [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr).Trim() } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr) }
+}
 function Run([string]$what, [scriptblock]$cmd) {
   & $cmd
   if ($LASTEXITCODE -ne 0) { throw "$what failed (exit $LASTEXITCODE)" }
 }
 
 if ($Action -eq 'dump') {
-  if (-not $env:OLD_DB_URL) { throw 'Set $env:OLD_DB_URL first' }
+  if (-not $env:OLD_DB_URL) { $env:OLD_DB_URL = Read-Secret 'Paste the OLD project connection string (input is hidden), then press Enter' }
+  if (-not $env:OLD_DB_URL) { throw 'No old connection string given' }
   New-Item -ItemType Directory -Force -Path $dir | Out-Null
 
   # SQL that writes CREATE POLICY / CREATE TRIGGER statements for objects living outside the public schema.
@@ -52,7 +59,8 @@ select pg_get_triggerdef(t.oid) || ';' from pg_trigger t join pg_class c on c.oi
   Write-Host "Dump written to $dir (contains user data and password hashes - keep it private, delete when done)."
 }
 else {
-  if (-not $env:NEW_DB_URL) { throw 'Set $env:NEW_DB_URL first' }
+  if (-not $env:NEW_DB_URL) { $env:NEW_DB_URL = Read-Secret 'Paste the NEW project connection string (input is hidden), then press Enter' }
+  if (-not $env:NEW_DB_URL) { throw 'No new connection string given' }
   if (-not (Test-Path "$dir\data-public.sql")) { throw "No dump in $dir - run '.\scripts\supabase-migrate-pgdump.ps1 dump' first" }
   $ok = Read-Host 'Restore into the NEW project now? It must be a new, empty project. [y/N]'
   if ($ok -ne 'y') { exit 1 }
