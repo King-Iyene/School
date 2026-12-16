@@ -102,6 +102,8 @@ import Requisition from './pages/hr/Requisition';
 
 import ChartOfAccounts from './pages/finance/ChartOfAccounts';
 import PaymentMethods from './pages/finance/PaymentMethods';
+import PaymentGateways from './pages/finance/PaymentGateways';
+import PaymentCallback from './pages/payment/PaymentCallback';
 import BankAccounts from './pages/finance/BankAccounts';
 import Income from './pages/finance/Income';
 import Expense from './pages/finance/Expense';
@@ -442,6 +444,8 @@ function AppContent() {
 
       case '/finance/chart-of-accounts': return <ChartOfAccounts />;
       case '/finance/payment-methods': return <PaymentMethods />;
+      case '/finance/payment-gateways': return <PaymentGateways />;
+      case '/payment/callback': return <PaymentCallback />;
       case '/finance/bank-accounts': return <BankAccounts />;
       case '/finance/income': return <Income />;
       case '/finance/expense': return <Expense />;
