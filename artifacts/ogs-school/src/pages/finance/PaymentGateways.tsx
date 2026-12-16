@@ -30,13 +30,26 @@ const BLURB: Record<string, string> = {
 const INPUT = 'bg-app-surface text-app-text border border-app-border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-app-primary/30 w-full';
 const BTN = 'inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-colors disabled:opacity-50';
 
-/** Logo from /public/gateways/<provider>.svg — drop an official logo with the same name to replace it. */
+const LOGO_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp', 'svg'];
+
+/**
+ * Official logo from /public/gateways/<provider>.<png|jpg|jpeg|webp|svg>.
+ * Until a file is added, a plain name tile is shown instead.
+ */
 function GatewayLogo({ provider, label, className = 'h-12' }: { provider: string; label: string; className?: string }) {
-  const [failed, setFailed] = useState(false);
-  if (failed) {
+  const [attempt, setAttempt] = useState(0);
+  if (attempt >= LOGO_EXTENSIONS.length) {
     return <div className={`${className} px-4 self-start inline-flex items-center rounded-xl bg-app-surface-alt border border-app-border font-bold text-app-text`}>{label}</div>;
   }
-  return <img src={`/gateways/${provider}.svg`} alt={label} className={`${className} w-auto self-start rounded-xl`} onError={() => setFailed(true)} />;
+  return (
+    <img
+      key={attempt}
+      src={`/gateways/${provider}.${LOGO_EXTENSIONS[attempt]}`}
+      alt={label}
+      className={`${className} w-auto max-w-[180px] object-contain self-start`}
+      onError={() => setAttempt((n) => n + 1)}
+    />
+  );
 }
 
 export default function PaymentGateways() {
