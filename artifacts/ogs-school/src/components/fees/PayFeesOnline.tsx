@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react';
 import { CreditCard, Loader2 } from 'lucide-react';
 import { payApi } from '../../lib/paymentsApi';
+import { supabase } from '../../lib/supabase';
+import { useAuth } from '../../context/AuthContext';
 
 interface Item { feesMasterId: string; name: string; term: string; dueDate: string | null; amount: number; paid: number; balance: number }
 interface Option { provider: string; label: string; mode: 'test' | 'live'; isDefault: boolean }
 
 /** "Pay online" card for a parent/student: pick an outstanding fee, pick a gateway, go to checkout. */
 export default function PayFeesOnline({ studentId }: { studentId: string }) {
+  const { profile } = useAuth();
   const [options, setOptions] = useState<Option[]>([]);
   const [items, setItems] = useState<Item[]>([]);
   const [provider, setProvider] = useState('');
@@ -21,6 +24,13 @@ export default function PayFeesOnline({ studentId }: { studentId: string }) {
       try {
         const o = await payApi<{ gateways: Option[] }>('GET', '/api/payments/options');
         if (cancelled || !o.gateways.length) { if (!cancelled) setOptions([]); return; }
+        // Re-check recent unfinished payments (covers payers who closed the page before returning to Loop).
+        if (profile?.id) {
+          const since = new Date(Date.now() - 3 * 86400000).toISOString();
+          const { data: pending } = await supabase.from('gateway_transactions').select('reference')
+            .eq('initiated_by', profile.id).eq('status', 'pending').gte('created_at', since).limit(3);
+          await Promise.all((pending ?? []).map((t: any) => payApi('POST', '/api/payments/verify', { reference: t.reference }).catch(() => null)));
+        }
         setOptions(o.gateways);
         setProvider(o.gateways[0].provider);
         const r = await payApi<{ items: Item[] }>('GET', `/api/payments/outstanding?studentId=${encodeURIComponent(studentId)}`);
@@ -28,7 +38,7 @@ export default function PayFeesOnline({ studentId }: { studentId: string }) {
       } catch { /* online payments are optional — stay hidden if anything fails */ }
     })();
     return () => { cancelled = true; };
-  }, [studentId]);
+  }, [studentId, profile?.id]);
 
   if (!options.length || !items.length) return null;
   const testMode = options.find((o) => o.provider === provider)?.mode === 'test';
@@ -37,11 +47,23 @@ export default function PayFeesOnline({ studentId }: { studentId: string }) {
     const amount = Number(amounts[item.feesMasterId] ?? item.balance);
     setBusy(item.feesMasterId); setError('');
     try {
-      const r = await payApi<{ checkoutUrl: string }>('POST', '/api/payments/initialize', {
+      const r = await payApi<{ checkoutUrl?: string; post?: { url: string; fields: Record<string, string> } }>('POST', '/api/payments/initialize', {
         provider, studentId, feesMasterId: item.feesMasterId, amount,
         returnUrl: `${window.location.origin}/payment/callback`,
       });
-      window.location.href = r.checkoutUrl;
+      if (r.post) {
+        // Some gateways (Remita) need the browser to POST a form to start checkout.
+        const form = document.createElement('form');
+        form.method = 'POST'; form.action = r.post.url;
+        Object.entries(r.post.fields).forEach(([k, v]) => {
+          const input = document.createElement('input');
+          input.type = 'hidden'; input.name = k; input.value = v; form.appendChild(input);
+        });
+        document.body.appendChild(form);
+        form.submit();
+      } else if (r.checkoutUrl) {
+        window.location.href = r.checkoutUrl;
+      }
     } catch (e: any) {
       setError(e.message); setBusy('');
     }

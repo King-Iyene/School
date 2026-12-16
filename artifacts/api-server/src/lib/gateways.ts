@@ -1,8 +1,8 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 
-export type Provider = "paystack" | "flutterwave" | "monnify" | "squad";
+export type Provider = "paystack" | "flutterwave" | "monnify" | "squad" | "remita" | "opay";
 export type Mode = "test" | "live";
-export const PROVIDERS: Provider[] = ["paystack", "flutterwave", "monnify", "squad"];
+export const PROVIDERS: Provider[] = ["paystack", "flutterwave", "monnify", "squad", "remita", "opay"];
 export const isProvider = (v: unknown): v is Provider => PROVIDERS.includes(v as Provider);
 
 export interface Creds {
@@ -13,14 +13,19 @@ export interface Creds {
   contract_code?: string;
   /** Flutterwave: the "secret hash" set under Settings → Webhooks (optional). */
   webhook_hash?: string;
+  /** Remita / OPay */
+  merchant_id?: string;
+  /** Remita */
+  service_type_id?: string;
 }
 
 export interface FieldMeta { key: keyof Creds; label: string; secret: boolean; required: boolean; placeholder: string }
-export interface ProviderMeta { label: string; fields: FieldMeta[]; help: string }
+export interface ProviderMeta { label: string; fields: FieldMeta[]; help: string; webhook: boolean; beta?: boolean }
 
 export const PROVIDER_META: Record<Provider, ProviderMeta> = {
   paystack: {
     label: "Paystack",
+    webhook: true,
     help: "Dashboard → Settings → API Keys & Webhooks.",
     fields: [
       { key: "public_key", label: "Public key", secret: false, required: true, placeholder: "pk_test_… / pk_live_…" },
@@ -29,6 +34,7 @@ export const PROVIDER_META: Record<Provider, ProviderMeta> = {
   },
   flutterwave: {
     label: "Flutterwave",
+    webhook: true,
     help: "Dashboard → Settings → API Keys. Set a secret hash under Settings → Webhooks and paste it here too.",
     fields: [
       { key: "public_key", label: "Public key", secret: false, required: true, placeholder: "FLWPUBK_TEST-… / FLWPUBK-…" },
@@ -38,6 +44,7 @@ export const PROVIDER_META: Record<Provider, ProviderMeta> = {
   },
   monnify: {
     label: "Monnify",
+    webhook: true,
     help: "Monnify dashboard → Developer. Use the API key, secret key and contract code for the mode you are saving.",
     fields: [
       { key: "api_key", label: "API key", secret: false, required: true, placeholder: "MK_TEST_… / MK_PROD_…" },
@@ -47,10 +54,33 @@ export const PROVIDER_META: Record<Provider, ProviderMeta> = {
   },
   squad: {
     label: "Squad (GTCO)",
+    webhook: true,
     help: "Squad dashboard → Profile → API & Webhooks. Sandbox keys start with sandbox_.",
     fields: [
       { key: "public_key", label: "Public key", secret: false, required: true, placeholder: "sandbox_pk_… / pk_…" },
       { key: "secret_key", label: "Secret key", secret: true, required: true, placeholder: "sandbox_sk_… / sk_…" },
+    ],
+  },
+  remita: {
+    label: "Remita",
+    webhook: false,
+    beta: true,
+    help: "Merchant ID, Service Type ID and API key from your Remita account. Live credentials are issued by Remita after their test (UAT) sign-off — complete a test payment first.",
+    fields: [
+      { key: "merchant_id", label: "Merchant ID", secret: false, required: true, placeholder: "e.g. 2547916" },
+      { key: "service_type_id", label: "Service Type ID", secret: false, required: true, placeholder: "e.g. 4430731" },
+      { key: "secret_key", label: "API key", secret: true, required: true, placeholder: "Remita API key" },
+    ],
+  },
+  opay: {
+    label: "OPay",
+    webhook: false,
+    beta: true,
+    help: "OPay Merchant Dashboard → Settings → API. You need the Merchant ID, Public key and Secret key for the mode you are saving.",
+    fields: [
+      { key: "merchant_id", label: "Merchant ID", secret: false, required: true, placeholder: "e.g. 256612345678901" },
+      { key: "public_key", label: "Public key", secret: false, required: true, placeholder: "OPAYPUB…" },
+      { key: "secret_key", label: "Secret key", secret: true, required: true, placeholder: "OPAYPRV…" },
     ],
   },
 };
@@ -92,6 +122,10 @@ export function validateCreds(provider: Provider, mode: Mode, c: Creds, requireC
 }
 
 const T = () => AbortSignal.timeout(20000);
+/** Remita answers payment-init as JSONP: jsonp ({...}) */
+function parseJsonp(text: string): any {
+  try { return JSON.parse(text.replace(/^\s*jsonp\s*\(/i, "").replace(/\)\s*;?\s*$/, "")); } catch { return {}; }
+}
 async function json(res: Response): Promise<any> {
   return res.json().catch(() => ({}));
 }
@@ -121,7 +155,42 @@ export interface InitInput {
   description: string;
 }
 
-export async function initialize(provider: Provider, mode: Mode, c: Creds, i: InitInput): Promise<{ checkoutUrl: string }> {
+export interface InitResult {
+  checkoutUrl?: string;
+  /** Gateways that require the browser to POST a form (Remita). */
+  post?: { url: string; fields: Record<string, string> };
+}
+
+const sha512 = (v: string) => createHash("sha512").update(v).digest("hex");
+const REMITA_HOST = (m: Mode) => (m === "test" ? "https://remitademo.net" : "https://login.remita.net");
+const REMITA_API = (m: Mode) => `${REMITA_HOST(m)}/remita/exapp/api/v1/send/api`;
+/** Remita order ids are alphanumeric. */
+const remitaOrderId = (reference: string) => reference.replace(/[^A-Za-z0-9]/g, "");
+
+/** OPay has used more than one host per environment; try them in order on network failure. */
+const OPAY_BASES = (m: Mode) =>
+  m === "test"
+    ? ["https://sandboxapi.opaycheckout.com", "https://testapi.opaycheckout.com"]
+    : ["https://liveapi.opaycheckout.com", "https://api.opaycheckout.com"];
+
+async function opayCall(mode: Mode, path: string, headers: Record<string, string>, body: string): Promise<{ res: Response; data: any }> {
+  let lastErr: unknown;
+  for (const base of OPAY_BASES(mode)) {
+    try {
+      const res = await fetch(`${base}${path}`, { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body, signal: T() });
+      return { res, data: await json(res) };
+    } catch (e) { lastErr = e; }
+  }
+  throw lastErr instanceof Error ? lastErr : new Error("Could not reach OPay");
+}
+
+const opayStatusCall = (mode: Mode, c: Creds, reference: string) => {
+  const body = JSON.stringify({ country: "NG", reference });
+  const sig = createHmac("sha512", c.secret_key ?? "").update(body).digest("hex");
+  return opayCall(mode, "/api/v1/international/cashier/status", { Authorization: `Bearer ${sig}`, MerchantId: c.merchant_id ?? "" }, body);
+};
+
+export async function initialize(provider: Provider, mode: Mode, c: Creds, i: InitInput): Promise<InitResult> {
   switch (provider) {
     case "paystack": {
       const res = await fetch("https://api.paystack.co/transaction/initialize", {
@@ -182,6 +251,42 @@ export async function initialize(provider: Provider, mode: Mode, c: Creds, i: In
       const d = await json(res);
       if (!res.ok || !d?.data?.checkout_url) throw new Error(d?.message || "Squad could not start the payment");
       return { checkoutUrl: d.data.checkout_url };
+    }
+    case "remita": {
+      const orderId = remitaOrderId(i.reference);
+      const amount = String(i.amount);
+      const token = sha512(`${c.merchant_id}${c.service_type_id}${orderId}${amount}${c.secret_key}`);
+      const res = await fetch(`${REMITA_API(mode)}/echannelsvc/merchant/api/paymentinit`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `remitaConsumerKey=${c.merchant_id},remitaConsumerToken=${token}` },
+        body: JSON.stringify({
+          serviceTypeId: c.service_type_id, amount, orderId,
+          payerName: i.name, payerEmail: i.email, payerPhone: "", description: i.description,
+        }),
+        signal: T(),
+      });
+      const d = parseJsonp(await res.text());
+      const rrr = d?.RRR ?? d?.rrr;
+      if (!rrr) throw new Error(d?.status || d?.message || "Remita could not generate a payment reference (RRR)");
+      return {
+        post: {
+          url: `${REMITA_HOST(mode)}/remita/ecomm/finalize.reg`,
+          fields: { merchantId: c.merchant_id!, hash: sha512(`${c.merchant_id}${rrr}${c.secret_key}`), rrr: String(rrr), responseurl: i.callbackUrl },
+        },
+      };
+    }
+    case "opay": {
+      const body = JSON.stringify({
+        country: "NG", reference: i.reference,
+        amount: { total: Math.round(i.amount * 100), currency: "NGN" },
+        returnUrl: i.callbackUrl, callbackUrl: i.callbackUrl, cancelUrl: i.callbackUrl, expireAt: 30,
+        userInfo: { userId: i.reference, userEmail: i.email, userMobile: "", userName: i.name },
+        product: { name: i.description.slice(0, 50) || "School fees", description: i.description },
+      });
+      const { res, data: d } = await opayCall(mode, "/api/v1/international/cashier/create", { Authorization: `Bearer ${c.public_key}`, MerchantId: c.merchant_id ?? "" }, body);
+      const url = d?.data?.cashierUrl;
+      if (!res.ok || !url) throw new Error(d?.message || "OPay could not start the payment");
+      return { checkoutUrl: url };
     }
   }
 }
@@ -246,6 +351,25 @@ export async function verify(provider: Provider, mode: Mode, c: Creds, reference
       if (st === "failed" || st === "expired") return { status: "failed", message: st };
       return { status: "pending" };
     }
+    case "remita": {
+      // Never report "failed": an unpaid RRR and an unknown order look alike, and the payer may still pay.
+      const orderId = remitaOrderId(reference);
+      const hash = sha512(`${orderId}${c.secret_key}${c.merchant_id}`);
+      const res = await fetch(`${REMITA_API(mode)}/echannelsvc/${encodeURIComponent(c.merchant_id ?? "")}/${orderId}/${hash}/orderstatus.reg`, { signal: T() });
+      const d = await json(res);
+      if (d?.status === "00" || d?.status === "01") {
+        return { status: "success", amount: Number(d.amount), providerReference: String(d.RRR ?? "") };
+      }
+      return { status: "pending", message: d?.message };
+    }
+    case "opay": {
+      const { res, data: d } = await opayStatusCall(mode, c, reference);
+      if (!res.ok && (res.status === 401 || res.status === 403)) throw new Error("OPay rejected these credentials");
+      const t = d?.data;
+      if (t?.status === "SUCCESS") return { status: "success", amount: Number(t.amount?.total) / 100, providerReference: String(t.orderNo ?? "") };
+      if (t?.status === "FAIL" || t?.status === "CLOSE") return { status: "failed", message: String(t.status).toLowerCase() };
+      return { status: "pending", message: d?.message };
+    }
   }
 }
 
@@ -270,6 +394,19 @@ export async function ping(provider: Provider, mode: Mode, c: Creds): Promise<{ 
           ? { ok: false, message: "Squad rejected the secret key." }
           : { ok: true, message: "Squad accepted the secret key." };
       }
+      case "remita": {
+        const orderId = "LOOPCHECK";
+        const hash = sha512(`${orderId}${c.secret_key}${c.merchant_id}`);
+        const r = await fetch(`${REMITA_API(mode)}/echannelsvc/${encodeURIComponent(c.merchant_id ?? "")}/${orderId}/${hash}/orderstatus.reg`, { signal: T() });
+        const d = await json(r);
+        if (r.status === 401 || r.status === 403 || /hash|merchant|authori[sz]/i.test(String(d?.message ?? ""))) return { ok: false, message: "Remita rejected these credentials." };
+        return { ok: true, message: "Reached Remita. Make a test payment to fully confirm your Service Type ID and API key." };
+      }
+      case "opay": {
+        const { res: r, data: d } = await opayStatusCall(mode, c, "LOOPCHECK");
+        if (r.status === 401 || r.status === 403 || /sign|auth|merchant|key/i.test(String(d?.message ?? ""))) return { ok: false, message: `OPay rejected these credentials${d?.message ? ` (${d.message})` : ""}.` };
+        return { ok: true, message: "Reached OPay. Make a test payment to fully confirm your keys." };
+      }
     }
   } catch (e: any) {
     return { ok: false, message: e?.message || "Could not reach the gateway." };
@@ -287,7 +424,8 @@ export function webhookReference(provider: Provider, body: any): string | null {
     provider === "paystack" ? body?.data?.reference
     : provider === "flutterwave" ? body?.data?.tx_ref ?? body?.txRef
     : provider === "monnify" ? body?.eventData?.paymentReference
-    : body?.Body?.transaction_ref ?? body?.TransactionRef;
+    : provider === "squad" ? body?.Body?.transaction_ref ?? body?.TransactionRef
+    : null;
   return typeof r === "string" && r ? r : null;
 }
 
@@ -299,5 +437,6 @@ export function webhookSignatureValid(provider: Provider, c: Creds, rawBody: Buf
     case "monnify": return !!c.secret_key && safeEq(hmac(c.secret_key), h("monnify-signature"));
     case "squad": return !!c.secret_key && safeEq(hmac(c.secret_key).toUpperCase(), h("x-squad-encrypted-body").toUpperCase());
     case "flutterwave": return !!c.webhook_hash && safeEq(c.webhook_hash, h("verif-hash"));
+    default: return false; // Remita / OPay: payments are confirmed by querying the gateway when the payer returns.
   }
 }

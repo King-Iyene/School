@@ -1,5 +1,5 @@
 /*
-  # Per-school payment gateways (Paystack, Flutterwave, Monnify, Squad)
+  # Per-school payment gateways (Paystack, Flutterwave, Monnify, Squad, Remita, OPay)
 
   Each school connects its OWN gateway account so fee payments settle
   straight to the school. Every gateway has a Test and a Live credential
@@ -17,7 +17,7 @@
 CREATE TABLE IF NOT EXISTS school_payment_gateways (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   school_id uuid NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
-  provider text NOT NULL CHECK (provider IN ('paystack', 'flutterwave', 'monnify', 'squad')),
+  provider text NOT NULL CHECK (provider IN ('paystack', 'flutterwave', 'monnify', 'squad', 'remita', 'opay')),
   mode text NOT NULL DEFAULT 'test' CHECK (mode IN ('test', 'live')),
   is_enabled boolean NOT NULL DEFAULT false,
   is_default boolean NOT NULL DEFAULT false,

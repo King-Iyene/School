@@ -6,7 +6,8 @@ type State = { phase: 'checking' } | { phase: 'success'; amount?: number; receip
 
 /** Landing page after the gateway checkout. Confirms the payment server-side — the URL alone proves nothing. */
 export default function PaymentCallback() {
-  const reference = new URLSearchParams(window.location.search).get('ref') ?? '';
+  // Some gateways append their own params with a second '?', so cut the reference at the first separator.
+  const reference = (new URLSearchParams(window.location.search).get('ref') ?? '').split(/[?&]/)[0];
   const [state, setState] = useState<State>({ phase: 'checking' });
 
   useEffect(() => {

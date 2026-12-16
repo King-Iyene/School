@@ -74,7 +74,7 @@ router.get("/payments/gateways", requireUser(CONFIG_ROLES), async (req, res) => 
     encryptionConfigured: encryptionConfigured(),
     planAllowed: await planAllows(schoolId),
     schoolId,
-    providers: PROVIDERS.map((p) => ({ provider: p, label: PROVIDER_META[p].label, help: PROVIDER_META[p].help, fields: PROVIDER_META[p].fields })),
+    providers: PROVIDERS.map((p) => ({ provider: p, label: PROVIDER_META[p].label, help: PROVIDER_META[p].help, fields: PROVIDER_META[p].fields, webhook: PROVIDER_META[p].webhook, beta: !!PROVIDER_META[p].beta })),
     gateways: data ?? [],
   });
 });
@@ -124,13 +124,9 @@ router.put("/payments/gateways/:provider", requireUser(CONFIG_ROLES), async (req
           credentials_enc: encryptJson(merged), updated_at: new Date().toISOString(),
         });
         if (error) { logger.error(error); return res.status(500).json({ error: "Could not save credentials" }); }
-        publicConfig[m] = {
-          public_key: merged.public_key ?? "",
-          api_key: merged.api_key ?? "",
-          contract_code: merged.contract_code ?? "",
-          secret_hint: hint(merged.secret_key),
-          webhook_hash_set: !!merged.webhook_hash,
-        };
+        const summary: Record<string, unknown> = { secret_hint: hint(merged.secret_key), webhook_hash_set: !!merged.webhook_hash };
+        for (const f of PROVIDER_META[provider].fields) if (!f.secret) summary[f.key] = merged[f.key] ?? "";
+        publicConfig[m] = summary;
       }
     }
   }
@@ -289,11 +285,11 @@ router.post("/payments/initialize", requireUser(), async (req, res) => {
 
   try {
     ret.search = `?ref=${encodeURIComponent(reference)}`;
-    const { checkoutUrl } = await initialize(provider, mode, creds, {
+    const init = await initialize(provider, mode, creds, {
       reference, amount, email: a.email || "no-email@loop.school", name: a.fullName ?? "Parent", callbackUrl: ret.toString(),
       description: `${item.name}${item.term ? ` (${item.term})` : ""}`,
     });
-    return res.json({ checkoutUrl, reference, mode });
+    return res.json({ ...init, reference, mode });
   } catch (e: any) {
     await supabaseAdmin!.from("gateway_transactions").update({ status: "failed", failure_reason: String(e?.message ?? e).slice(0, 300) }).eq("reference", reference);
     logger.error({ err: e, provider }, "[payments] initialize failed");
@@ -350,7 +346,7 @@ async function finalize(reference: string): Promise<{ status: "success" | "faile
 
 router.post("/payments/verify", requireUser(), async (req, res) => {
   const a = req as Authed;
-  const reference = String(req.body?.reference ?? "");
+  const reference = String(req.body?.reference ?? "").split(/[?&]/)[0];
   const { data: tx } = await supabaseAdmin!.from("gateway_transactions").select("school_id, initiated_by").eq("reference", reference).maybeSingle();
   if (!tx || tx.school_id !== a.schoolId || (tx.initiated_by !== a.userId && !STAFF_ROLES.includes(a.role ?? ""))) {
     return res.status(404).json({ error: "Payment not found" });

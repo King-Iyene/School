@@ -7,7 +7,7 @@ import Badge from '../../components/common/Badge';
 
 type Mode = 'test' | 'live';
 interface Field { key: string; label: string; secret: boolean; required: boolean; placeholder: string }
-interface ProviderInfo { provider: string; label: string; help: string; fields: Field[] }
+interface ProviderInfo { provider: string; label: string; help: string; fields: Field[]; webhook: boolean; beta: boolean }
 interface Gateway {
   provider: string; mode: Mode; is_enabled: boolean; is_default: boolean;
   public_config: Partial<Record<Mode, Record<string, any>>>;
@@ -164,6 +164,7 @@ function GatewayCard({ info, gateway, schoolId, disabled, onChanged }: {
           <div>
             <div className="font-semibold text-app-text flex items-center gap-2">
               {info.label}
+              {info.beta && <Badge label="Beta" variant="warning" />}
               {gateway?.is_enabled && <Badge label="Enabled" variant="success" />}
               {gateway?.is_default && <Badge label="Default" variant="info" />}
             </div>
@@ -218,15 +219,22 @@ function GatewayCard({ info, gateway, schoolId, disabled, onChanged }: {
         })}
       </div>
 
-      <div className="text-xs text-app-text-muted">
-        <span className="font-medium">Webhook URL</span> (paste in your {info.label} dashboard so payments are confirmed even if the parent closes the page):
-        <div className="flex items-center gap-2 mt-1">
-          <code className="flex-1 bg-app-surface-alt border border-app-border rounded-lg px-2 py-1.5 font-mono break-all">{webhookUrl}</code>
-          <button className="p-2 rounded-lg border border-app-border" onClick={() => { navigator.clipboard?.writeText(webhookUrl); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>
-            {copied ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
-          </button>
+      {info.webhook ? (
+        <div className="text-xs text-app-text-muted">
+          <span className="font-medium">Webhook URL</span> (paste in your {info.label} dashboard so payments are confirmed even if the parent closes the page):
+          <div className="flex items-center gap-2 mt-1">
+            <code className="flex-1 bg-app-surface-alt border border-app-border rounded-lg px-2 py-1.5 font-mono break-all">{webhookUrl}</code>
+            <button className="p-2 rounded-lg border border-app-border" onClick={() => { navigator.clipboard?.writeText(webhookUrl); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>
+              {copied ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
+            </button>
+          </div>
         </div>
-      </div>
+      ) : (
+        <div className="text-xs text-app-text-muted">
+          {info.label} payments are confirmed when the parent returns to Loop (and re-checked next time they open the Fees page). No webhook setup needed.
+          {info.beta && <> This gateway is new — please complete a <strong>test payment</strong> in Test mode before going Live.</>}
+        </div>
+      )}
 
       {msg && <div className={`text-sm ${msg.ok ? 'text-emerald-600' : 'text-red-600'}`}>{msg.text}</div>}
 
