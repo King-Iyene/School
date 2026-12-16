@@ -11,6 +11,7 @@ import { printAdmissionLetter } from '../../components/print/AdmissionLetterPrin
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../context/AuthContext';
 import { useTenantSettings } from '../../context/TenantContext';
+import { cache } from '../../utils/cache';
 import { useAdmissionPrefix } from '../../hooks/useAdmissionPrefix';
 import { apiUrl } from '../../lib/apiUrl';
 
@@ -495,6 +496,7 @@ export default function ProspectiveStudents() {
         student_type: admitting.student_type||'day',
       });
       if (stuError) throw stuError;
+      cache.invalidate('students_');
 
       const { data: yearData } = await supabase.from('academic_years').select('id').eq('school_id',profile?.school_id??'').eq('is_current',true).maybeSingle();
       if (yearData) {

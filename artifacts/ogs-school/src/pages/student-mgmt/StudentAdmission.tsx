@@ -4,6 +4,7 @@ import { UserPlus, Eye, EyeOff, Search, User, Check } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { logActivity } from '../../lib/activityLog';
 import { useAuth } from '../../context/AuthContext';
+import { cache } from '../../utils/cache';
 import { useAdmissionPrefix } from '../../hooks/useAdmissionPrefix';
 
 interface Class {
@@ -39,6 +40,7 @@ interface FormData {
   roll_number: string;
   admission_date: string;
   admission_number: string;
+  student_type: 'day' | 'boarding';
   guardian_name: string;
   guardian_relation: string;
   guardian_phone: string;
@@ -70,6 +72,7 @@ const defaultForm: FormData = {
   roll_number: '',
   admission_date: new Date().toISOString().split('T')[0],
   admission_number: '',
+  student_type: 'day',
   guardian_name: '',
   guardian_relation: '',
   guardian_phone: '',
@@ -346,6 +349,7 @@ export default function StudentAdmission() {
         lga: form.lga || '',
         roll_number: form.roll_number || null,
         admission_date: form.admission_date || null,
+        student_type: form.student_type,
         status: 'active'
       });
 
@@ -353,6 +357,9 @@ export default function StudentAdmission() {
         console.error('Error creating student record:', studentError);
         throw studentError;
       }
+
+      // The student list is cached in the browser — drop it so the new student shows up straight away.
+      cache.invalidate('students_');
 
       if (form.class_id && academicYearId) {
         const { error: enrollError } = await supabase.from('student_enrollments').insert({
@@ -655,6 +662,21 @@ export default function StudentAdmission() {
                 onChange={(e) => updateField('roll_number', e.target.value)}
                 placeholder="Roll number"
               />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-app-text mb-1">Student Type</label>
+              <div className="flex gap-2">
+                {([['day', 'Day Student'], ['boarding', 'Boarder']] as const).map(([val, label]) => (
+                  <button
+                    key={val}
+                    type="button"
+                    onClick={() => updateField('student_type', val)}
+                    className={`flex-1 py-2 px-3 rounded-xl text-sm font-medium border transition-colors ${form.student_type === val ? 'bg-app-primary text-white border-transparent' : 'bg-app-surface text-app-text-muted border-app-border hover:bg-app-surface-alt'}`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
             </div>
             <div>
               <label className="block text-sm font-medium text-app-text mb-1">Admission Date</label>

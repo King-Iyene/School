@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { cache } from '../../utils/cache';
 import { supabase } from '../../lib/supabase';
 import { logActivity } from '../../lib/activityLog';
 import { useAuth } from '../../context/AuthContext';
@@ -236,6 +237,7 @@ export default function StudentPromote() {
         if (closeErr) stepErrors.push(`old enrollment: ${closeErr.message}`);
       }
 
+      cache.invalidate('students_');
       if (stepErrors.length === 0) {
         count++;
         logActivity(profile, {

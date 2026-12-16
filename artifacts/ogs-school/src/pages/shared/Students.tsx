@@ -143,7 +143,7 @@ export default function Students() {
       const { data, count, error } = await query.range(from, to);
       if (error) throw error;
       return { data: data || [], count: count || 0 };
-    }, 3600000); // Cache for 1 hour
+    }, 60000); // Cache for 1 minute — keeps repeat filter clicks fast without hiding new admissions
 
     setStudents(result.data);
     setTotalCount(result.count);
@@ -180,7 +180,7 @@ export default function Students() {
         const { data, error } = await query;
         if (error) throw error;
         return data || [];
-      }, 3600000);
+      }, 60000);
 
       const headers = [
         'Admission Number',

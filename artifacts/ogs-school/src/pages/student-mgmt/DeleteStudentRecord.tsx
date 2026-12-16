@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { cache } from '../../utils/cache';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../context/AuthContext';
 import { Search, Trash2, AlertTriangle, UserX, RefreshCw, CheckCircle } from 'lucide-react';
@@ -79,6 +80,7 @@ const DeleteStudentRecord: React.FC = () => {
 
     setLoading(false);
     setShowConfirm(false);
+    cache.invalidate('students_');
 
     if (!error) {
       setSuccessMsg(`${selectedStudent.first_name} ${selectedStudent.last_name} has been deactivated.`);
@@ -95,6 +97,7 @@ const DeleteStudentRecord: React.FC = () => {
       .update({ status: 'active' })
       .eq('id', studentId)
       .eq('school_id', profile?.school_id);
+    cache.invalidate('students_');
     fetchRecentlyDisabled();
   };
 
