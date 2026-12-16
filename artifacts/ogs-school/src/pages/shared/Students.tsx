@@ -115,7 +115,7 @@ export default function Students() {
     if (!profile?.school_id) return;
     setLoading(true);
 
-    const cacheKey = `students_v4_p${currentPage}_s${pageSize}_f${filterClass}_y${filterYear}_a${filterArchive}_q${search}_${profile.school_id}`;
+    const cacheKey = `students_v5_p${currentPage}_s${pageSize}_f${filterClass}_y${filterYear}_a${filterArchive}_q${search}_${profile.school_id}`;
     
     const result = await cache.fetch(cacheKey, async () => {
       let queryStr = filterYear 
@@ -156,7 +156,7 @@ export default function Students() {
     setLoading(true);
     try {
       // Fetch all students for export (one-off, or cached for 1 hour)
-      const cacheKey = `students_export_v4_f${filterClass}_y${filterYear}_a${filterArchive}_q${search}_${profile?.school_id}`;
+      const cacheKey = `students_export_v5_f${filterClass}_y${filterYear}_a${filterArchive}_q${search}_${profile?.school_id}`;
       const exportData = await cache.fetch(cacheKey, async () => {
         let queryStr = filterYear 
           ? '*, classes(name, level, section), student_enrollments!inner(academic_year_id)'

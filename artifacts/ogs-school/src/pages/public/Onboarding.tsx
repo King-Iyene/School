@@ -53,7 +53,7 @@ function Sidebar() {
   return (
     <aside className="hidden lg:flex flex-col w-[360px] flex-shrink-0 bg-slate-50 border-r border-slate-100 p-8">
       <div className="flex items-center gap-2.5 mb-10">
-        <img src="/brand/loop-mark.svg" alt="Loop" className="w-9 h-9 rounded-xl" />
+        <img src="/brand/loop-mark.png" alt="Loop" className="w-9 h-9 rounded-xl" />
         <div>
           <p className="font-bold text-slate-900 leading-tight">Loop</p>
           <p className="text-xs text-slate-400">School Management Platform</p>
