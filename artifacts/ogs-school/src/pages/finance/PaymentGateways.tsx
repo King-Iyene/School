@@ -5,6 +5,7 @@ import { payApi } from '../../lib/paymentsApi';
 import { API_BASE_URL } from '../../lib/apiUrl';
 import Badge from '../../components/common/Badge';
 import Modal from '../../components/common/Modal';
+import { REMOTE_GATEWAY_LOGOS } from '../../lib/gatewayLogos';
 
 type Mode = 'test' | 'live';
 interface Field { key: string; label: string; secret: boolean; required: boolean; placeholder: string }
@@ -30,23 +31,28 @@ const BLURB: Record<string, string> = {
 const INPUT = 'bg-app-surface text-app-text border border-app-border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-app-primary/30 w-full';
 const BTN = 'inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-colors disabled:opacity-50';
 
-const LOGO_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp', 'svg'];
+const LOCAL_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp', 'svg'];
 
 /**
- * Official logo from /public/gateways/<provider>.<png|jpg|jpeg|webp|svg>.
- * Until a file is added, a plain name tile is shown instead.
+ * Logo sources, in order: a file saved in /public/gateways/<provider>.<ext>, then the
+ * online copy in lib/gatewayLogos.ts, then a plain name tile.
  */
 function GatewayLogo({ provider, label, className = 'h-12' }: { provider: string; label: string; className?: string }) {
+  const sources = [
+    ...LOCAL_EXTENSIONS.map((ext) => `/gateways/${provider}.${ext}`),
+    ...(REMOTE_GATEWAY_LOGOS[provider] ? [REMOTE_GATEWAY_LOGOS[provider]] : []),
+  ];
   const [attempt, setAttempt] = useState(0);
-  if (attempt >= LOGO_EXTENSIONS.length) {
+  if (attempt >= sources.length) {
     return <div className={`${className} px-4 self-start inline-flex items-center rounded-xl bg-app-surface-alt border border-app-border font-bold text-app-text`}>{label}</div>;
   }
   return (
     <img
       key={attempt}
-      src={`/gateways/${provider}.${LOGO_EXTENSIONS[attempt]}`}
+      src={sources[attempt]}
       alt={label}
-      className={`${className} w-auto max-w-[180px] object-contain self-start`}
+      referrerPolicy="no-referrer"
+      className={`${className} w-auto max-w-[180px] object-contain self-start rounded-md bg-white`}
       onError={() => setAttempt((n) => n + 1)}
     />
   );
