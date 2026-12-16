@@ -52,7 +52,8 @@ function GatewayLogo({ provider, label, className = 'h-12' }: { provider: string
       src={sources[attempt]}
       alt={label}
       referrerPolicy="no-referrer"
-      className={`${className} w-auto max-w-[180px] object-contain self-start rounded-md bg-white`}
+      style={{ backgroundColor: '#ffffff' }}
+      className={`${className} w-auto max-w-[200px] object-contain self-start rounded-lg p-1`}
       onError={() => setAttempt((n) => n + 1)}
     />
   );
@@ -93,7 +94,7 @@ export default function PaymentGateways() {
   const openInfo = providers.find((p) => p.provider === openProvider);
 
   return (
-    <div className="space-y-5 max-w-5xl">
+    <div className="space-y-5 w-full">
       <div>
         <h2 className="text-xl font-bold text-app-text">Payment Gateways</h2>
         <p className="text-app-text-muted text-sm">
@@ -131,7 +132,7 @@ export default function PaymentGateways() {
         </div>
       </div>
 
-      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
         {providers.map((p) => {
           const g = gateways.find((x) => x.provider === p.provider);
           const isConnected = !!g?.is_enabled;
