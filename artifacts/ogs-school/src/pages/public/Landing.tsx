@@ -147,7 +147,7 @@ export default function Landing() {
       <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-100">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <img src="/brand/loop-logo.png" alt="Loop" className="h-9 w-auto" />
+            <img src="/brand/loop-logo.png" alt="Loop" className="h-12 w-auto" />
           </div>
           <nav className="hidden md:flex items-center gap-8 text-sm font-medium text-slate-600">
             <a href="#features" className="hover:text-brand-indigo transition-colors">Features</a>
