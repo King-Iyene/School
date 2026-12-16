@@ -4,8 +4,7 @@ import { UserPlus, Eye, EyeOff, Search, User, Check } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { logActivity } from '../../lib/activityLog';
 import { useAuth } from '../../context/AuthContext';
-import { useTenantSettings } from '../../context/TenantContext';
-import { schoolCodeFromName } from '../../lib/schoolCode';
+import { useAdmissionPrefix } from '../../hooks/useAdmissionPrefix';
 
 interface Class {
   id: string;
@@ -128,8 +127,7 @@ async function getNextAdmissionNumber(schoolId: string, prefix: string): Promise
 
 export default function StudentAdmission() {
   const { profile } = useAuth();
-  const { settings } = useTenantSettings();
-  const admissionPrefix = schoolCodeFromName(settings.school_name);
+  const { prefix: admissionPrefix, ready: prefixReady } = useAdmissionPrefix();
   const [classes, setClasses] = useState<Class[]>([]);
   const [sections, setSections] = useState<Section[]>([]);
   const [filteredSections, setFilteredSections] = useState<Section[]>([]);
@@ -147,10 +145,19 @@ export default function StudentAdmission() {
 
   useEffect(() => {
     fetchReferenceData();
-    if (profile?.school_id) {
-      getNextAdmissionNumber(profile.school_id, admissionPrefix).then(num => updateField('admission_number', num));
-    }
   }, [profile]);
+
+  // Generate the first admission number once the school's real prefix is known
+  // (and again only if the prefix itself changes) — not on every profile refresh,
+  // which used to overwrite the number with one built from a placeholder name.
+  useEffect(() => {
+    if (!prefixReady || !profile?.school_id) return;
+    let cancelled = false;
+    getNextAdmissionNumber(profile.school_id, admissionPrefix).then(num => {
+      if (!cancelled) updateField('admission_number', num);
+    });
+    return () => { cancelled = true; };
+  }, [prefixReady, admissionPrefix, profile?.school_id]);
 
   useEffect(() => {
     if (form.class_id) {

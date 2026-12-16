@@ -3,11 +3,10 @@ import UpgradeLink, { isPlanLimitError } from '../../components/guards/UpgradeLi
 import { Plus, Search, Trash2, CreditCard as Edit2, Users, Eye } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../context/AuthContext';
-import { useTenantSettings } from '../../context/TenantContext';
 import Modal from '../../components/common/Modal';
 import { navigate } from '../../components/hooks/useLocation';
 import { cache } from '../../utils/cache';
-import { schoolCodeFromName } from '../../lib/schoolCode';
+import { useAdmissionPrefix } from '../../hooks/useAdmissionPrefix';
 
 interface Student {
   id: string;
@@ -50,7 +49,7 @@ const statusColors: Record<string, string> = {
 
 export default function StudentsPage() {
   const { profile } = useAuth();
-  const { settings } = useTenantSettings();
+  const { prefix: admissionPrefix } = useAdmissionPrefix();
   const [students, setStudents] = useState<Student[]>([]);
   const [classes, setClasses] = useState<ClassOption[]>([]);
   const [loading, setLoading] = useState(true);
@@ -124,7 +123,7 @@ export default function StudentsPage() {
     const year = new Date().getFullYear();
     const { count } = await supabase.from('students').select('id', { count: 'exact', head: true }).eq('school_id', profile.school_id);
     const next = String((count ?? 0) + 1).padStart(3, '0');
-    return `${schoolCodeFromName(settings.school_name)}-${year}-${next}`;
+    return `${admissionPrefix}-${year}-${next}`;
   }
 
   function openAdd() {
