@@ -99,7 +99,7 @@ export default function PayFeesOnline({ studentId }: { studentId: string }) {
                 className="w-28 border border-app-border rounded-xl px-3 py-1.5 text-sm bg-app-surface text-app-text"
               />
               <button disabled={!!busy} onClick={() => pay(i)}
-                className="inline-flex items-center gap-2 px-4 py-1.5 rounded-xl text-sm font-medium bg-app-primary text-app-on-primary disabled:opacity-50">
+                className="inline-flex items-center gap-2 px-4 py-1.5 rounded-xl text-sm font-medium bg-app-primary text-white hover:opacity-90 disabled:opacity-50">
                 {busy === i.feesMasterId && <Loader2 className="w-4 h-4 animate-spin" />} Pay
               </button>
             </div>

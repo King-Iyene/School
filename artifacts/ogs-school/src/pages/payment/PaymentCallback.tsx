@@ -46,7 +46,7 @@ export default function PaymentCallback() {
       )}
       {state.phase === 'failed' && (<><XCircle className="w-12 h-12 mx-auto text-red-500" /><h2 className="text-lg font-bold text-app-text">Payment not completed</h2><p className="text-sm text-app-text-muted">{state.message}</p></>)}
       {state.phase === 'pending' && (<><Loader2 className="w-10 h-10 mx-auto text-amber-500" /><h2 className="text-lg font-bold text-app-text">Still processing</h2><p className="text-sm text-app-text-muted">Your bank hasn't confirmed yet. If you were charged, the payment will appear in your fee history shortly — you don't need to pay again.</p></>)}
-      <button onClick={goFees} className="px-4 py-2 rounded-xl text-sm font-medium bg-app-primary text-app-on-primary">Back to fees</button>
+      <button onClick={goFees} className="px-4 py-2 rounded-xl text-sm font-medium bg-app-primary text-white hover:opacity-90">Back to fees</button>
     </div>
   );
 }
