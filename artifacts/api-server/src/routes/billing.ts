@@ -293,7 +293,11 @@ router.post("/billing/change-plan", requireBillingAdmin, async (req, res) => {
     .select("plan_tier, status")
     .eq("id", schoolId)
     .maybeSingle();
-  if (error || !tenant) return res.status(404).json({ error: "Tenant not found" });
+  if (error) {
+    logger.error({ err: error, schoolId }, "[billing] tenants lookup failed — check SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY belong to the same project");
+    return res.status(500).json({ error: "Could not load your account right now (database connection problem). Please contact support." });
+  }
+  if (!tenant) return res.status(404).json({ error: "Tenant not found" });
   if (tenant.status === "suspended" || tenant.status === "canceled") {
     return res.status(409).json({ error: "Your account is inactive — reactivate billing before changing plans." });
   }
@@ -389,7 +393,11 @@ router.post("/billing/update-card", requireBillingAdmin, async (req, res) => {
     .select("plan_tier, status")
     .eq("id", schoolId)
     .maybeSingle();
-  if (error || !tenant) return res.status(404).json({ error: "Tenant not found" });
+  if (error) {
+    logger.error({ err: error, schoolId }, "[billing] tenants lookup failed — check SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY belong to the same project");
+    return res.status(500).json({ error: "Could not load your account right now (database connection problem). Please contact support." });
+  }
+  if (!tenant) return res.status(404).json({ error: "Tenant not found" });
 
   const { error: saveCardErr } = await supabaseAdmin
     .from("tenants")
@@ -441,7 +449,11 @@ router.get("/billing/card", requireBillingAdmin, async (req, res) => {
     .select("paystack_authorization_code, paystack_customer_code")
     .eq("id", schoolId)
     .maybeSingle();
-  if (error || !tenant) return res.status(404).json({ error: "Tenant not found" });
+  if (error) {
+    logger.error({ err: error, schoolId }, "[billing] tenants lookup failed — check SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY belong to the same project");
+    return res.status(500).json({ error: "Could not load your account right now (database connection problem). Please contact support." });
+  }
+  if (!tenant) return res.status(404).json({ error: "Tenant not found" });
   if (!tenant.paystack_authorization_code) {
     return res.status(200).json({ hasCard: false, card: null, hasSecondary: false, secondaryCard: null });
   }
@@ -474,7 +486,11 @@ router.post("/billing/remove-card", requireBillingAdmin, async (req, res) => {
     .select("paystack_authorization_code")
     .eq("id", schoolId)
     .maybeSingle();
-  if (error || !tenant) return res.status(404).json({ error: "Tenant not found" });
+  if (error) {
+    logger.error({ err: error, schoolId }, "[billing] tenants lookup failed — check SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY belong to the same project");
+    return res.status(500).json({ error: "Could not load your account right now (database connection problem). Please contact support." });
+  }
+  if (!tenant) return res.status(404).json({ error: "Tenant not found" });
   const secondary = await getSecondaryAuthCode(schoolId);
 
   if (slot === "secondary") {
@@ -518,7 +534,11 @@ router.post("/billing/set-primary-card", requireBillingAdmin, async (req, res) =
     .select("paystack_authorization_code")
     .eq("id", schoolId)
     .maybeSingle();
-  if (error || !tenant) return res.status(404).json({ error: "Tenant not found" });
+  if (error) {
+    logger.error({ err: error, schoolId }, "[billing] tenants lookup failed — check SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY belong to the same project");
+    return res.status(500).json({ error: "Could not load your account right now (database connection problem). Please contact support." });
+  }
+  if (!tenant) return res.status(404).json({ error: "Tenant not found" });
   const secondary = await getSecondaryAuthCode(schoolId);
   if (!tenant.paystack_authorization_code || !secondary) {
     return res.status(400).json({ error: "You need both a primary and a backup card to switch." });
@@ -551,7 +571,11 @@ router.post("/billing/activate-trial", requireBillingAdmin, async (req, res) => 
     .select("plan_tier, status, trial_ends_at")
     .eq("id", schoolId)
     .maybeSingle();
-  if (error || !tenant) return res.status(404).json({ error: "Tenant not found" });
+  if (error) {
+    logger.error({ err: error, schoolId }, "[billing] tenants lookup failed — check SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY belong to the same project");
+    return res.status(500).json({ error: "Could not load your account right now (database connection problem). Please contact support." });
+  }
+  if (!tenant) return res.status(404).json({ error: "Tenant not found" });
 
   const isExpiredTrial =
     tenant.status === "trial" &&

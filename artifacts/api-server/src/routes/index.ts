@@ -9,6 +9,7 @@ import billingRouter from "./billing";
 import domainsRouter from "./domains";
 import examsRouter from "./exams";
 import webhooksRouter from "./webhooks";
+import paymentsRouter from "./payments";
 
 const router: IRouter = Router();
 
@@ -22,5 +23,6 @@ router.use(billingRouter);
 router.use(domainsRouter);
 router.use(examsRouter);
 router.use(webhooksRouter);
+router.use(paymentsRouter);
 
 export default router;

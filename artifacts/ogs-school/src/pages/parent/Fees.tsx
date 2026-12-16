@@ -3,6 +3,7 @@ import { CreditCard, CheckCircle, AlertCircle } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../context/AuthContext';
 import Badge from '../../components/common/Badge';
+import PayFeesOnline from '../../components/fees/PayFeesOnline';
 
 const statusColors: Record<string, any> = { paid: 'success', partial: 'warning', pending: 'default', overdue: 'error' };
 
@@ -65,6 +66,8 @@ export default function ParentFees() {
           {children.map(c => <option key={(c as any).id} value={(c as any).id}>{(c as any).first_name} {(c as any).last_name}</option>)}
         </select>
       </div>
+
+      {selectedChild && <PayFeesOnline studentId={selectedChild} />}
 
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
         <div className="bg-app-surface rounded-2xl border border-app-border shadow-sm p-4">

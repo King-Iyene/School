@@ -1,4 +1,4 @@
-import { Sparkles, LayoutDashboard, Users, GraduationCap, BookOpen, ClipboardList, Calendar, DollarSign, Bell, Settings, School, UserCheck, BarChart2, FileText, CreditCard, BookMarked, Award, MessageCircle, BookUser, AlertCircle, Mail, MailOpen, Phone, SlidersHorizontal, ScrollText, BadgeCheck, Clock, Building, Building2, Briefcase, Receipt, TrendingUp, TrendingDown, Tag, Map, Truck, Megaphone, HardDrive, Monitor, ArrowRightLeft, Percent, Book, LayoutGrid, UserCog, CheckSquare, CalendarCheck, BarChart, Download, FolderOpen, ClipboardCheck, Globe, AtSign, MessageSquare, Umbrella, ShieldCheck, RefreshCw, Package, Store, PackagePlus, PackageCheck, ShoppingCart, ShoppingBag, Send, UserPlus, BookCopy, List, Upload, User, Activity, History, Star, Bus, Eye, Flag, Shield, Home, Palette, LifeBuoy, Webhook } from 'lucide-react';
+import { Sparkles, LayoutDashboard, Users, GraduationCap, BookOpen, ClipboardList, Calendar, DollarSign, Bell, Settings, School, UserCheck, BarChart2, FileText, CreditCard, BookMarked, Award, MessageCircle, BookUser, AlertCircle, Mail, MailOpen, Phone, SlidersHorizontal, ScrollText, BadgeCheck, Clock, Building, Building2, Briefcase, Receipt, TrendingUp, TrendingDown, Tag, Map, Truck, Megaphone, HardDrive, Monitor, ArrowRightLeft, Percent, Book, LayoutGrid, UserCog, CheckSquare, CalendarCheck, BarChart, Download, FolderOpen, ClipboardCheck, Globe, AtSign, MessageSquare, Umbrella, ShieldCheck, RefreshCw, Package, Store, PackagePlus, PackageCheck, ShoppingCart, ShoppingBag, Send, UserPlus, BookCopy, List, Upload, User, Activity, History, Star, Bus, Eye, Flag, Shield, Home, Palette, LifeBuoy, Webhook, Zap } from 'lucide-react';
 import { UserRole, PlanTier } from '../../lib/types';
 import { Feature, isFeatureEnabledForPlan } from '../../lib/planFeatures';
 
@@ -164,6 +164,7 @@ const superAdminNav: NavItem[] = [
   { label: 'Bank Accounts',       path: '/finance/bank-accounts',        icon: Building,      group: 'Finance' },
   { label: 'Chart of Accounts',   path: '/finance/chart-of-accounts',    icon: LayoutDashboard, group: 'Finance' },
   { label: 'Payment Methods',     path: '/finance/payment-methods',      icon: CreditCard,    group: 'Finance' },
+  { label: 'Payment Gateways',    path: '/finance/payment-gateways',     icon: Zap,           group: 'Finance' },
 
   // ── Library ──────────────────────────────────────────────────────────────────
   { label: 'Book List',           path: '/library/books',              icon: List,      group: 'Library' },
@@ -480,6 +481,7 @@ const principalNav: NavItem[] = [
   { label: 'Collect Fees',  path: '/finance/collect-fees', icon: DollarSign,    group: 'Finance' },
   { label: 'Fee Structures',path: '/fee-structures',       icon: DollarSign,    group: 'Finance' },
   { label: 'Fee Payments',  path: '/fee-payments',         icon: CreditCard,    group: 'Finance' },
+  { label: 'Payment Gateways', path: '/finance/payment-gateways', icon: Zap,        group: 'Finance' },
   { label: 'Income',        path: '/finance/income',       icon: TrendingUp,    group: 'Finance' },
   { label: 'Expense',       path: '/finance/expense',      icon: TrendingDown,  group: 'Finance' },
 

@@ -3,6 +3,7 @@ import { CreditCard, CheckCircle, AlertCircle } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../context/AuthContext';
 import Badge from '../../components/common/Badge';
+import PayFeesOnline from '../../components/fees/PayFeesOnline';
 
 const statusColors: Record<string, any> = { paid: 'success', partial: 'warning', pending: 'default', overdue: 'error' };
 
@@ -51,6 +52,8 @@ export default function StudentFees() {
         <h2 className="text-xl font-bold text-app-text">My Fee Status</h2>
         <p className="text-app-text-muted text-sm">View your payment history and outstanding fees</p>
       </div>
+
+      {profile?.id && <PayFeesOnline studentId={profile.id} />}
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="bg-app-surface rounded-2xl border border-app-border shadow-sm p-5">

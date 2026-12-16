@@ -47,3 +47,7 @@ Thumbs.db
 # Replit
 .cache/
 .local/
+
+# Supabase migration: connection strings and dumps (contain passwords / user data)
+.migration-urls
+migration-dump/
