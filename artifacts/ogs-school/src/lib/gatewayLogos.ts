@@ -9,5 +9,5 @@ export const REMOTE_GATEWAY_LOGOS: Record<string, string> = {
   monnify: 'https://cdn.jsdelivr.net/gh/PaystackHQ/nigerialogos@master/public/logos/monnify/monnify.png',
   squad: 'https://infinitylive.com.ng/wp-content/uploads/2026/06/squad-logo-wide-scaled.png',
   remita: 'https://blog.remita.net/wp-content/uploads/2026/03/ROUNDLOGO-800x800.png',
-  opay: 'https://upload.wikimedia.org/wikipedia/commons/c/cb/Opay_Digital_Services_Limited.png',
+  opay: 'https://assets.strapi.lendsqr.com/opay_short_logo_e7b801214d.png',
 };
