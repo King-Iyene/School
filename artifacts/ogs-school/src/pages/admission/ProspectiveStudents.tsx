@@ -11,7 +11,7 @@ import { printAdmissionLetter } from '../../components/print/AdmissionLetterPrin
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../context/AuthContext';
 import { useTenantSettings } from '../../context/TenantContext';
-import { schoolCodeFromName } from '../../lib/schoolCode';
+import { useAdmissionPrefix } from '../../hooks/useAdmissionPrefix';
 import { apiUrl } from '../../lib/apiUrl';
 
 /* ─── Constants ─────────────────────────────────────────────────────────── */
@@ -155,6 +155,7 @@ function PipelineBar({ status }: { status: string }) {
 export default function ProspectiveStudents() {
   const { profile } = useAuth();
   const { settings } = useTenantSettings();
+  const { prefix: admissionPrefix } = useAdmissionPrefix();
   const [tab, setTab]           = useState<StageKey>('applications');
   const [prospects, setProspects] = useState<any[]>([]);
   const [classes, setClasses]   = useState<any[]>([]);
@@ -422,7 +423,7 @@ export default function ProspectiveStudents() {
   /* ── Admit modal ─────────────────────────────────────────────────────── */
   async function openAdmit(p: any) {
     setAdmitting(p);
-    const nextNum = await getNextAdmissionNumber(profile?.school_id ?? '', schoolCodeFromName(settings.school_name));
+    const nextNum = await getNextAdmissionNumber(profile?.school_id ?? '', admissionPrefix);
 
     // Normalise a class name for comparison: lowercase, strip spaces and punctuation
     const norm = (s: string) => (s ?? '').toLowerCase().replace(/[\s\-_.]/g, '');
@@ -1072,8 +1073,8 @@ export default function ProspectiveStudents() {
               <div>
                 <label className={labelCls}>Admission Number <span className="text-red-500">*</span></label>
                 <div className="flex gap-2">
-                  <input className={inputCls} value={admitForm.admission_number} onChange={e=>setAdmitForm(f=>({...f,admission_number:e.target.value}))} placeholder={`${schoolCodeFromName(settings.school_name)}-${new Date().getFullYear()}-001`}/>
-                  <button type="button" onClick={async()=>{const n=await getNextAdmissionNumber(profile?.school_id||'', schoolCodeFromName(settings.school_name));setAdmitForm(f=>({...f,admission_number:n}));}} className="px-3 py-2 text-xs rounded-xl border border-app-border text-app-text-muted hover:bg-app-surface-alt whitespace-nowrap transition-colors">Generate</button>
+                  <input className={inputCls} value={admitForm.admission_number} onChange={e=>setAdmitForm(f=>({...f,admission_number:e.target.value}))} placeholder={`${admissionPrefix}-${new Date().getFullYear()}-001`}/>
+                  <button type="button" onClick={async()=>{const n=await getNextAdmissionNumber(profile?.school_id||'', admissionPrefix);setAdmitForm(f=>({...f,admission_number:n}));}} className="px-3 py-2 text-xs rounded-xl border border-app-border text-app-text-muted hover:bg-app-surface-alt whitespace-nowrap transition-colors">Generate</button>
                 </div>
               </div>
               <div>
