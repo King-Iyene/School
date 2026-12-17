@@ -319,15 +319,15 @@ export default function OnlineExamSetup() {
           <div className="grid grid-cols-3 gap-4">
             <div>
               <label className="block text-sm font-medium text-app-text mb-1">Questions</label>
-              <input type="number" min={1} className={inputClass} value={form.question_count} onChange={(e) => setForm({ ...form, question_count: parseInt(e.target.value) || 1 })} />
+              <input type="number" min={1} className={inputClass} value={form.question_count || ''} onChange={(e) => setForm({ ...form, question_count: parseInt(e.target.value) || 1 })} />
             </div>
             <div>
               <label className="block text-sm font-medium text-app-text mb-1">Duration (min)</label>
-              <input type="number" min={1} className={inputClass} value={form.duration_minutes} onChange={(e) => setForm({ ...form, duration_minutes: parseInt(e.target.value) || 1 })} />
+              <input type="number" min={1} className={inputClass} value={form.duration_minutes || ''} onChange={(e) => setForm({ ...form, duration_minutes: parseInt(e.target.value) || 1 })} />
             </div>
             <div>
               <label className="block text-sm font-medium text-app-text mb-1">Pass %</label>
-              <input type="number" min={0} max={100} className={inputClass} value={form.pass_percentage} onChange={(e) => setForm({ ...form, pass_percentage: parseFloat(e.target.value) || 0 })} />
+              <input type="number" min={0} max={100} className={inputClass} value={form.pass_percentage || ''} onChange={(e) => setForm({ ...form, pass_percentage: parseFloat(e.target.value) || 0 })} />
             </div>
           </div>
           <div>

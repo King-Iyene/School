@@ -18,8 +18,8 @@ interface Product {
 
 interface Category { id: string; name: string; }
 
-const EMPTY: Omit<Product, 'id' | 'store_categories'> = {
-  name: '', description: '', price: 0, stock_qty: 0, image_url: '', active: true, category_id: null,
+const EMPTY: Omit<Product, 'id' | 'store_categories' | 'price' | 'stock_qty'> & { price: number | ''; stock_qty: number | '' } = {
+  name: '', description: '', price: '', stock_qty: '', image_url: '', active: true, category_id: null,
 };
 
 export default function Products() {
@@ -188,11 +188,11 @@ export default function Products() {
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-sm font-medium text-app-text mb-1">Price (₦)</label>
-              <input type="number" value={form.price} onChange={e => setForm(f => ({ ...f, price: Number(e.target.value) }))} className="bg-app-surface text-app-text w-full px-3 py-2.5 border border-app-border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-app-primary" />
+              <input type="number" value={form.price} onChange={e => setForm(f => ({ ...f, price: e.target.value === '' ? '' : Number(e.target.value) }))} placeholder="0" min={0} className="bg-app-surface text-app-text w-full px-3 py-2.5 border border-app-border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-app-primary" />
             </div>
             <div>
               <label className="block text-sm font-medium text-app-text mb-1">Stock Qty</label>
-              <input type="number" value={form.stock_qty} onChange={e => setForm(f => ({ ...f, stock_qty: Number(e.target.value) }))} className="bg-app-surface text-app-text w-full px-3 py-2.5 border border-app-border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-app-primary" />
+              <input type="number" value={form.stock_qty} onChange={e => setForm(f => ({ ...f, stock_qty: e.target.value === '' ? '' : Number(e.target.value) }))} placeholder="0" min={0} className="bg-app-surface text-app-text w-full px-3 py-2.5 border border-app-border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-app-primary" />
             </div>
           </div>
           <div>

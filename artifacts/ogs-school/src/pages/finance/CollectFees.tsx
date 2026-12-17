@@ -395,11 +395,11 @@ export default function CollectFees() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-medium text-app-text-muted mb-1">Amount Paid (N)</label>
-                  <input type="number" min="0" className={INPUT_CLASS} value={collectForm.amount_paid} onChange={e => setCollectForm({...collectForm, amount_paid: parseFloat(e.target.value) || 0})} placeholder="0.00" />
+                  <input type="number" min="0" className={INPUT_CLASS} value={collectForm.amount_paid || ''} onChange={e => setCollectForm({...collectForm, amount_paid: parseFloat(e.target.value) || 0})} placeholder="0.00" />
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-app-text-muted mb-1">Fine Amount (N)</label>
-                  <input type="number" min="0" className={INPUT_CLASS} value={collectForm.fine_amount} onChange={e => setCollectForm({...collectForm, fine_amount: parseFloat(e.target.value) || 0})} placeholder="0.00" />
+                  <input type="number" min="0" className={INPUT_CLASS} value={collectForm.fine_amount || ''} onChange={e => setCollectForm({...collectForm, fine_amount: parseFloat(e.target.value) || 0})} placeholder="0.00" />
                 </div>
               </div>
 

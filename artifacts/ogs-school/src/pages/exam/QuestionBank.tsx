@@ -439,7 +439,7 @@ export default function QuestionBank() {
                           <option value="medium">Medium</option>
                           <option value="hard">Hard</option>
                         </select>
-                        <input type="number" value={d.marks} onChange={e => updateDraft(d.id, 'marks', Number(e.target.value))}
+                        <input type="number" value={d.marks || ''} onChange={e => updateDraft(d.id, 'marks', Number(e.target.value))}
                           className="w-20 rounded-lg border border-app-border bg-app-surface px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Marks" min={1} />
                         <input value={d.topic} onChange={e => updateDraft(d.id, 'topic', e.target.value)}
                           className="rounded-lg border border-app-border bg-app-surface px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 flex-1 min-w-0" placeholder="Topic" />

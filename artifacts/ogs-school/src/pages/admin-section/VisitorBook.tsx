@@ -258,7 +258,7 @@ export default function VisitorBook() {
           <div className="grid grid-cols-3 gap-3">
             <div>
               <label className="block text-sm font-medium text-app-text mb-1">No. of Persons</label>
-              <input type="number" min={1} value={form.num_of_persons} onChange={e => setForm({ ...form, num_of_persons: parseInt(e.target.value) || 1 })} className={inputCls} />
+              <input type="number" min={1} value={form.num_of_persons || ''} onChange={e => setForm({ ...form, num_of_persons: parseInt(e.target.value) || 1 })} className={inputCls} />
             </div>
             <div>
               <label className="block text-sm font-medium text-app-text mb-1">In Time</label>

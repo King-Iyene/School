@@ -341,7 +341,7 @@ export default function FeesMaster() {
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-medium text-app-text-muted mb-1">Amount (N)</label>
-              <input type="number" min="0" className={INPUT_CLASS} value={form.amount} onChange={(e) => setForm({ ...form, amount: parseFloat(e.target.value) || 0 })} placeholder="0.00" />
+              <input type="number" min="0" className={INPUT_CLASS} value={form.amount || ''} onChange={(e) => setForm({ ...form, amount: parseFloat(e.target.value) || 0 })} placeholder="0.00" />
             </div>
             <div>
               <label className="block text-xs font-medium text-app-text-muted mb-1">Due Date</label>

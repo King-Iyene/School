@@ -305,7 +305,7 @@ export default function FeesCarryForward() {
             </div>
             <div>
               <label className="block text-xs font-medium text-app-text-muted mb-1">Amount Owed (N)</label>
-              <input type="number" min="0" className={INPUT_CLASS} value={form.amount_owed} onChange={e => setForm({...form, amount_owed: parseFloat(e.target.value) || 0})} placeholder="0.00" />
+              <input type="number" min="0" className={INPUT_CLASS} value={form.amount_owed || ''} onChange={e => setForm({...form, amount_owed: parseFloat(e.target.value) || 0})} placeholder="0.00" />
             </div>
           </div>
           <div>

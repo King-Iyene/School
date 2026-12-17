@@ -261,7 +261,7 @@ export default function HRTab({ profileId, schoolId, profile, onProfileUpdate }:
             <p className="text-xs font-bold text-app-text-muted uppercase tracking-wide mt-2">Professional Background</p>
             <div className="grid grid-cols-2 gap-3">
               <div><label className={labelCls}>Previous Employer</label><input value={hrForm.previous_employer} onChange={e => setHrForm({ ...hrForm, previous_employer: e.target.value })} className={inputCls} /></div>
-              <div><label className={labelCls}>Years of Experience</label><input type="number" min={0} value={hrForm.years_of_experience} onChange={e => setHrForm({ ...hrForm, years_of_experience: parseInt(e.target.value) || 0 })} className={inputCls} /></div>
+              <div><label className={labelCls}>Years of Experience</label><input type="number" min={0} value={hrForm.years_of_experience || ''} onChange={e => setHrForm({ ...hrForm, years_of_experience: parseInt(e.target.value) || 0 })} className={inputCls} /></div>
               <div><label className={labelCls}>Specialization</label><input value={hrForm.specialization} onChange={e => setHrForm({ ...hrForm, specialization: e.target.value })} className={inputCls} /></div>
               <div><label className={labelCls}>Staff Category</label>
                 <select value={hrForm.staff_category} onChange={e => setHrForm({ ...hrForm, staff_category: e.target.value })} className={`${inputCls} bg-app-surface`}>
@@ -324,11 +324,11 @@ export default function HRTab({ profileId, schoolId, profile, onProfileUpdate }:
               </div>
               <p className="text-xs font-bold text-app-text-muted uppercase tracking-wide mt-2">Salary Structure (₦)</p>
               <div className="grid grid-cols-2 gap-3">
-                <div><label className={labelCls}>Basic Salary</label><input type="number" min={0} value={payrollForm.basic_salary} onChange={e => setPayrollForm({ ...payrollForm, basic_salary: parseFloat(e.target.value) || 0 })} className={inputCls} /></div>
-                <div><label className={labelCls}>Housing Allowance</label><input type="number" min={0} value={payrollForm.housing_allowance} onChange={e => setPayrollForm({ ...payrollForm, housing_allowance: parseFloat(e.target.value) || 0 })} className={inputCls} /></div>
-                <div><label className={labelCls}>Transport Allowance</label><input type="number" min={0} value={payrollForm.transport_allowance} onChange={e => setPayrollForm({ ...payrollForm, transport_allowance: parseFloat(e.target.value) || 0 })} className={inputCls} /></div>
-                <div><label className={labelCls}>Other Allowances</label><input type="number" min={0} value={payrollForm.other_allowances} onChange={e => setPayrollForm({ ...payrollForm, other_allowances: parseFloat(e.target.value) || 0 })} className={inputCls} /></div>
-                <div><label className={labelCls}>Deductions</label><input type="number" min={0} value={payrollForm.deductions} onChange={e => setPayrollForm({ ...payrollForm, deductions: parseFloat(e.target.value) || 0 })} className={inputCls} /></div>
+                <div><label className={labelCls}>Basic Salary</label><input type="number" min={0} value={payrollForm.basic_salary || ''} onChange={e => setPayrollForm({ ...payrollForm, basic_salary: parseFloat(e.target.value) || 0 })} className={inputCls} /></div>
+                <div><label className={labelCls}>Housing Allowance</label><input type="number" min={0} value={payrollForm.housing_allowance || ''} onChange={e => setPayrollForm({ ...payrollForm, housing_allowance: parseFloat(e.target.value) || 0 })} className={inputCls} /></div>
+                <div><label className={labelCls}>Transport Allowance</label><input type="number" min={0} value={payrollForm.transport_allowance || ''} onChange={e => setPayrollForm({ ...payrollForm, transport_allowance: parseFloat(e.target.value) || 0 })} className={inputCls} /></div>
+                <div><label className={labelCls}>Other Allowances</label><input type="number" min={0} value={payrollForm.other_allowances || ''} onChange={e => setPayrollForm({ ...payrollForm, other_allowances: parseFloat(e.target.value) || 0 })} className={inputCls} /></div>
+                <div><label className={labelCls}>Deductions</label><input type="number" min={0} value={payrollForm.deductions || ''} onChange={e => setPayrollForm({ ...payrollForm, deductions: parseFloat(e.target.value) || 0 })} className={inputCls} /></div>
               </div>
               <div className="bg-emerald-50 rounded-xl p-3 flex items-center justify-between">
                 <span className="text-sm font-semibold text-emerald-700">Net Monthly Pay</span>
