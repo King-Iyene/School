@@ -407,7 +407,7 @@ export default function Prefects() {
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-app-text mb-1">Sort Order</label>
-                  <input type="number" value={posForm.sort_order} onChange={e => setPosForm(p => ({ ...p, sort_order: parseInt(e.target.value) || 0 }))}
+                  <input type="number" value={posForm.sort_order || ''} onChange={e => setPosForm(p => ({ ...p, sort_order: parseInt(e.target.value) || 0 }))}
                     className="bg-app-surface text-app-text w-full px-3 py-2 border border-app-border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-app-primary" />
                 </div>
               </div>
