@@ -69,6 +69,14 @@ export default {
           '33%': { transform: 'translate(3%, -4%) scale(1.05)' },
           '66%': { transform: 'translate(-3%, 3%) scale(0.97)' },
         },
+        'wt-bob': {
+          '0%, 100%': { transform: 'translateY(0)' },
+          '50%': { transform: 'translateY(-8px)' },
+        },
+        'wt-twinkle': {
+          '0%, 100%': { opacity: '0.95' },
+          '50%': { opacity: '0.25' },
+        },
         'brand-fade-up': {
           '0%': { opacity: '0', transform: 'translateY(16px)' },
           '100%': { opacity: '1', transform: 'translateY(0)' },
@@ -85,6 +93,8 @@ export default {
       animation: {
         'brand-float': 'brand-float 14s ease-in-out infinite',
         'brand-float-slow': 'brand-float 20s ease-in-out infinite',
+        'wt-bob': 'wt-bob 5s ease-in-out infinite',
+        'wt-twinkle': 'wt-twinkle 3s ease-in-out infinite',
         'brand-fade-up': 'brand-fade-up 0.7s cubic-bezier(0.16,1,0.3,1) both',
         'brand-gradient-x': 'brand-gradient-x 6s ease infinite',
         'brand-glow-pulse': 'brand-glow-pulse 2.4s ease-in-out infinite',

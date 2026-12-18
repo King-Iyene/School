@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { ClipboardList, MonitorCheck, Clock, MessageCircle, ArrowRight, ArrowUp } from 'lucide-react';
+import { ClipboardList, MonitorCheck, Clock, MessageCircle, ArrowRight, ArrowUp, Trophy, Target, FlaskConical, CheckCircle2, Sparkles, FileText, PlayCircle, CalendarCheck, ShieldCheck } from 'lucide-react';
 import { WALKTHROUGH as W, WALKTHROUGH_IMAGES as IMG } from '../../config/walkthrough';
 import { track, loadGtm } from '../../lib/track';
 import { useImageInfo } from '../../hooks/useImageInfo';
+import { HeroArt, LeaderboardArt, CbtArt, PapersArt, DotGrid, MeshRing } from './walkthroughArt';
 
 /* Brand: deep indigo #2A0A5C, violet #B679F5, soft violet tint for alternating sections. */
 const FORM_ID = 'walkthrough-form';
@@ -20,7 +21,7 @@ const FAQS: { q: string; a: string }[] = [
 ];
 
 /** Fades/slides content in as it scrolls into view. Shows immediately if the visitor prefers reduced motion or IntersectionObserver is missing. */
-type RevealTag = 'div' | 'article' | 'li' | 'p' | 'h2' | 'section';
+type RevealTag = 'div' | 'article' | 'li' | 'ul' | 'p' | 'h2' | 'section';
 function Reveal({ as = 'div', delay = 0, className = '', children }: { as?: RevealTag; delay?: number; className?: string; children: React.ReactNode }) {
   const ref = useRef<HTMLElement | null>(null);
   const [shown, setShown] = useState(() => {
@@ -125,6 +126,44 @@ function Photo({ image, className = '' }: { image: { src: string; alt: string };
   );
 }
 
+function Eyebrow({ children, light = false }: { children: React.ReactNode; light?: boolean }) {
+  return (
+    <p className={`inline-flex items-center gap-2 rounded-2xl sm:rounded-full px-3 py-1 text-[11px] font-bold tracking-[0.14em] uppercase text-center ${light ? 'bg-white/10 text-[#E7D3FC] border border-white/15' : 'bg-[#EFE2FD] text-[#6d2fc0]'}`}>
+      {children}
+    </p>
+  );
+}
+
+function SectionTitle({ eyebrow, id, title, children }: { eyebrow: string; id: string; title: string; children?: React.ReactNode }) {
+  return (
+    <Reveal className="text-center max-w-3xl mx-auto">
+      <Eyebrow>{eyebrow}</Eyebrow>
+      <h2 id={id} className="mt-4 text-3xl sm:text-4xl lg:text-[2.7rem] font-extrabold text-[#17082f] tracking-tight leading-[1.15]">{title}</h2>
+      {children && <div className="mt-4 text-slate-600 leading-relaxed">{children}</div>}
+    </Reveal>
+  );
+}
+
+function IconTile({ icon: Icon, dark = false }: { icon: React.ComponentType<{ className?: string; strokeWidth?: number; 'aria-hidden'?: boolean | 'true' }>; dark?: boolean }) {
+  return (
+    <span className={`inline-flex shrink-0 w-11 h-11 items-center justify-center rounded-full ${dark ? 'bg-white/15 text-white ring-1 ring-white/25' : 'bg-gradient-to-br from-[#B679F5] to-[#8a46de] text-white shadow-md shadow-[#B679F5]/40'}`}>
+      <Icon className="w-5 h-5" strokeWidth={1.9} aria-hidden="true" />
+    </span>
+  );
+}
+
+function GlassChip({ icon: Icon, title, sub, className = '' }: { icon: React.ComponentType<{ className?: string; strokeWidth?: number; 'aria-hidden'?: boolean | 'true' }>; title: string; sub: string; className?: string }) {
+  return (
+    <div className={`flex items-center gap-3 rounded-2xl bg-white/80 backdrop-blur-md border border-white shadow-lg shadow-[#2A0A5C]/10 px-4 py-3 ${className}`}>
+      <IconTile icon={Icon} />
+      <div className="leading-tight">
+        <p className="text-sm font-semibold text-[#17082f]">{title}</p>
+        <p className="text-xs text-slate-500 mt-0.5">{sub}</p>
+      </div>
+    </div>
+  );
+}
+
 function FormEmbed() {
   const wrap = useRef<HTMLDivElement>(null);
   const started = useRef(false);
@@ -174,6 +213,8 @@ export default function Walkthrough() {
   const [showTop, setShowTop] = useState(false);
   const barRef = useRef<HTMLDivElement>(null);
   const leaderboard = useImageInfo(IMG.leaderboard.src);
+  const heroPhoto = useImageInfo(IMG.peopleHero.src);
+  const cbtShot = useImageInfo(IMG.scholarshipCbt.src);
   const wide = useImageInfo(IMG.peopleWide.src);
   const ctaPhoto = useImageInfo(IMG.peopleCta.src);
 
@@ -236,128 +277,184 @@ export default function Walkthrough() {
   };
 
   return (
-    <div className="min-h-screen bg-white text-slate-800 antialiased">
+    <div className="min-h-screen bg-white text-slate-800 antialiased font-[Inter,system-ui,sans-serif]">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:bg-white focus:text-[#2A0A5C] focus:px-3 focus:py-2 focus:rounded-lg focus:shadow">Skip to main content</a>
       <div className="fixed top-0 inset-x-0 z-50 h-[3px] pointer-events-none" aria-hidden="true">
         <div ref={barRef} className="h-full w-full origin-left bg-[#B679F5]" style={{ transform: 'scaleX(0)' }} />
       </div>
 
-      {/* 0 — Header */}
-      <header className="sticky top-0 z-40 h-14 bg-white/95 backdrop-blur border-b border-slate-200">
-        <div className="max-w-6xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between">
+      {/* 0 — Header: floating pill */}
+      <header className="sticky top-0 z-40 px-3 sm:px-6 pt-2 sm:pt-3">
+        <div className="max-w-6xl mx-auto h-14 rounded-full bg-white/80 backdrop-blur-xl border border-[#2A0A5C]/10 shadow-sm shadow-[#2A0A5C]/5 pl-5 pr-2 flex items-center justify-between">
           <img src="/brand/loop-logo.png" alt="Loop" width={86} height={32} className="h-8 w-auto" />
-          <Cta location="header" className="h-9 px-4 text-sm">Request a Walkthrough</Cta>
+          <Cta location="header" className="h-10 px-5 text-sm !rounded-full">Request a Walkthrough</Cta>
         </div>
       </header>
 
-      <main id="main">
+      <main id="main" className="-mt-[4.2rem] sm:-mt-[4.6rem]">
         {/* 1 — Hero */}
-        <section ref={heroRef} className="relative overflow-hidden bg-[#2A0A5C] text-white">
-          <div className="absolute inset-0 pointer-events-none" aria-hidden="true" style={{ background: 'radial-gradient(60% 60% at 85% 0%, rgba(182,121,245,0.35), transparent 70%)' }} />
-          <div className="absolute -left-24 top-1/3 w-72 h-72 rounded-full bg-[#B679F5]/20 blur-3xl pointer-events-none animate-brand-float motion-reduce:animate-none" aria-hidden="true" />
-          <div className={`relative max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-16 lg:py-20 grid gap-10 items-center ${leaderboard ? 'lg:grid-cols-2' : ''}`}>
-            <div className={leaderboard ? '' : 'max-w-3xl'}>
-              <Reveal as="p" className="text-xs sm:text-sm font-semibold tracking-[0.14em] text-[#D8B6FA]">EXAMINATION MANAGEMENT FOR NIGERIAN SCHOOLS</Reveal>
-              <Reveal as="div" delay={100}><h1 className="mt-3 text-3xl sm:text-4xl lg:text-5xl font-bold leading-tight">Loop for Entrance Exams and Scholarship CBTs.</h1></Reveal>
+        <section ref={heroRef} className="px-3 sm:px-6 pt-0">
+          <div className="relative overflow-hidden rounded-[2rem] sm:rounded-[2.5rem] pt-28 sm:pt-36 pb-12 sm:pb-16 text-center" style={{ background: 'linear-gradient(180deg, #ffffff 0%, #F6EEFE 30%, #E4CFFB 72%, #CFA9F8 100%)' }}>
+            <MeshRing className="absolute -left-24 top-24 w-96 opacity-70 pointer-events-none hidden sm:block animate-brand-float-slow motion-reduce:animate-none" />
+            <MeshRing className="absolute -right-24 top-24 w-96 opacity-70 pointer-events-none hidden sm:block animate-brand-float-slow motion-reduce:animate-none" />
+            <div className="absolute left-1/2 -translate-x-1/2 top-40 w-[34rem] h-[22rem] rounded-full bg-[#B679F5]/25 blur-3xl pointer-events-none" aria-hidden="true" />
+            <div className="relative max-w-4xl mx-auto px-5">
+              <Reveal as="div"><Eyebrow>Examination management for Nigerian schools</Eyebrow></Reveal>
+              <Reveal as="div" delay={100}>
+                <h1 className="mt-5 text-[2rem] sm:text-5xl lg:text-[3.6rem] font-extrabold leading-[1.1] tracking-tight text-[#17082f]">
+                  Loop for <span className="bg-gradient-to-r from-[#6d2fc0] to-[#B679F5] bg-clip-text text-transparent">Entrance Exams</span> and Scholarship CBTs.
+                </h1>
+              </Reveal>
               <Reveal as="div" delay={200}>
-                <p className="mt-4 text-base sm:text-lg text-white/85">
+                <p className="mt-5 text-base sm:text-lg text-slate-700 max-w-2xl mx-auto">
                   Manage your school’s entrance-examination leaderboard and scholarship CBT logistics with Loop. Built for school examination processes and currently in testing.
                 </p>
-                <p className="mt-4 text-sm sm:text-base text-white/75">
+                <p className="mt-4 text-sm sm:text-base text-slate-600 max-w-2xl mx-auto">
                   Designed for private secondary schools in Nigeria, including proprietors, principals, vice principals and examination officers.
                 </p>
-                <p className="mt-1 text-sm sm:text-base text-white/75">Not for students, learners or parents in this version.</p>
+                <p className="mt-1 text-sm sm:text-base text-slate-600">Not for students, learners or parents in this version.</p>
               </Reveal>
-              <Reveal as="div" delay={320} className="mt-7 flex flex-col items-start gap-4">
-                <Cta location="hero" arrow className="h-12 px-6 text-base">Request a Walkthrough</Cta>
-                {waLink() && <WhatsAppLink className="text-sm text-white/90">Prefer to speak with us? Chat with us on WhatsApp.</WhatsAppLink>}
+              <Reveal as="div" delay={320} className="mt-8 flex flex-col items-center gap-4">
+                <div className="flex flex-col sm:flex-row items-center gap-3">
+                  <Cta location="hero" arrow className="h-12 px-7 text-base !rounded-full !bg-[#2A0A5C] !text-white hover:!bg-[#3a1478] shadow-lg shadow-[#2A0A5C]/25">Request a Walkthrough</Cta>
+                  <a href="#how" className="inline-flex h-12 items-center px-6 rounded-full bg-white/80 border border-[#2A0A5C]/15 text-[#2A0A5C] font-semibold hover:bg-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B679F5]">See how it works</a>
+                </div>
+                {waLink() && <WhatsAppLink className="text-sm text-[#2A0A5C]">Prefer to speak with us? Chat with us on WhatsApp.</WhatsAppLink>}
               </Reveal>
             </div>
-            <Reveal delay={250}><Screenshot image={IMG.leaderboard} priority /></Reveal>
+
+            {/* visual */}
+            <Reveal delay={350} className="relative mt-12 sm:mt-16 max-w-4xl mx-auto px-4 sm:px-8">
+              <div className="relative rounded-[1.75rem] sm:rounded-[2.25rem] overflow-hidden bg-gradient-to-br from-[#2A0A5C] via-[#47199a] to-[#7a3fd0] shadow-2xl shadow-[#2A0A5C]/30 border border-white/30">
+                <DotGrid id="dg-hero" color="#fff" className="absolute right-4 top-4 opacity-[0.12] hidden sm:block" />
+                {heroPhoto ? (
+                  <img src={IMG.peopleHero.src} alt={IMG.peopleHero.alt} width={heroPhoto.width} height={heroPhoto.height} decoding="async" className="w-full h-auto max-h-[520px] object-cover" />
+                ) : leaderboard ? (
+                  <div className="p-4 sm:p-8"><Screenshot image={IMG.leaderboard} priority /></div>
+                ) : (
+                  <div className="px-6 pt-8 pb-4 sm:px-10"><HeroArt className="w-full h-auto max-w-[460px] mx-auto" /></div>
+                )}
+              </div>
+              <GlassChip icon={Trophy} title="Entrance-exam leaderboard" sub="Dashboard view" className="hidden lg:flex absolute -left-8 top-[22%] animate-wt-bob" />
+              <GlassChip icon={MonitorCheck} title="Scholarship CBT" sub="Exam logistics" className="hidden lg:flex absolute -right-8 top-[40%] animate-wt-bob [animation-delay:1.2s]" />
+              <GlassChip icon={FlaskConical} title="Currently in testing" sub="Request a walkthrough" className="hidden lg:flex absolute left-10 -bottom-6 animate-wt-bob [animation-delay:2.2s]" />
+              <ul className="lg:hidden mt-4 flex flex-wrap justify-center gap-2">
+                {[[Trophy, 'Entrance-exam leaderboard'], [MonitorCheck, 'Scholarship CBT logistics'], [FlaskConical, 'Currently in testing']].map(([Icon, label]) => {
+                  const I = Icon as typeof Trophy;
+                  return <li key={label as string} className="inline-flex items-center gap-1.5 rounded-full bg-white/85 border border-white px-3 py-1.5 text-xs text-[#2A0A5C] font-medium shadow-sm"><I className="w-3.5 h-3.5 text-[#7a3fd0]" aria-hidden="true" />{label as string}</li>;
+                })}
+              </ul>
+            </Reveal>
           </div>
         </section>
 
         {/* 2 — The Problem */}
-        <section className="py-14 sm:py-20" aria-labelledby="problem-h">
+        <section className="relative py-16 sm:py-24" aria-labelledby="problem-h">
           <div className="max-w-6xl mx-auto px-4 sm:px-6">
-            <Reveal as="div"><h2 id="problem-h" className="text-2xl sm:text-3xl font-bold text-[#2A0A5C] max-w-2xl">Examination Season Shouldn’t Be a Management Struggle.</h2>
-            <p className="mt-4 max-w-2xl text-slate-600">
-              Entrance examinations and scholarship CBT exercises require coordination, accurate information and timely visibility. Without a clear examination workflow, school administrators can find it difficult to keep track of the information they need.
-            </p></Reveal>
-            <div className="mt-8 grid gap-4 sm:grid-cols-3">
-              {[
-                { icon: ClipboardList, t: 'Keeping Track of Results', d: 'Keeping entrance-examination information organised and making leaderboard information accessible can become challenging when information is scattered.' },
-                { icon: MonitorCheck, t: 'Coordinating Scholarship CBTs', d: 'Scholarship computer-based examinations require proper coordination and visibility throughout the examination process.' },
-                { icon: Clock, t: 'Getting Timely Information', d: 'School leaders need accessible examination information to make informed decisions and communicate effectively with relevant stakeholders.' },
-              ].map(({ icon: Icon, t, d }, i) => (
-                <Reveal key={t} delay={i * 120} className="rounded-2xl border border-[#2A0A5C]/10 p-6 bg-[#F7F2FD] hover:-translate-y-1 hover:shadow-md">
-                  <Icon className="w-7 h-7 text-[#2A0A5C]" strokeWidth={1.75} aria-hidden="true" />
-                  <h3 className="mt-4 font-semibold text-[#2A0A5C]">{t}</h3>
-                  <p className="mt-2 text-sm text-slate-600 leading-relaxed">{d}</p>
-                </Reveal>
-              ))}
+            <SectionTitle eyebrow="The challenge" id="problem-h" title="Examination Season Shouldn’t Be a Management Struggle.">
+              <p>Entrance examinations and scholarship CBT exercises require coordination, accurate information and timely visibility. Without a clear examination workflow, school administrators can find it difficult to keep track of the information they need.</p>
+            </SectionTitle>
+            <div className="mt-12 grid gap-5 md:grid-cols-3 md:items-stretch">
+              <Reveal className="rounded-3xl bg-[#F6F5F8] p-7 hover:-translate-y-1 hover:shadow-lg">
+                <IconTile icon={ClipboardList} />
+                <h3 className="mt-5 font-bold text-[#17082f] text-xl">Keeping Track of Results</h3>
+                <p className="mt-2 text-sm text-slate-600 leading-relaxed">Keeping entrance-examination information organised and making leaderboard information accessible can become challenging when information is scattered.</p>
+              </Reveal>
+              <Reveal delay={120} className="rounded-3xl bg-gradient-to-b from-[#B679F5] via-[#9a55ea] to-[#6E2FC4] p-7 text-white overflow-hidden relative hover:-translate-y-1 hover:shadow-xl hover:shadow-[#6E2FC4]/30">
+                <IconTile icon={MonitorCheck} dark />
+                <h3 className="mt-5 font-bold text-xl">Coordinating Scholarship CBTs</h3>
+                <p className="mt-2 text-sm text-white/90 leading-relaxed">Scholarship computer-based examinations require proper coordination and visibility throughout the examination process.</p>
+                {wide ? <img src={IMG.peopleWide.src} alt={IMG.peopleWide.alt} className="mt-6 w-full h-44 object-cover rounded-2xl" loading="lazy" /> : <PapersArt className="mt-4 w-full h-auto max-h-56" />}
+              </Reveal>
+              <Reveal delay={240} className="rounded-3xl bg-[#F6F5F8] p-7 hover:-translate-y-1 hover:shadow-lg">
+                <IconTile icon={Clock} />
+                <h3 className="mt-5 font-bold text-[#17082f] text-xl">Getting Timely Information</h3>
+                <p className="mt-2 text-sm text-slate-600 leading-relaxed">School leaders need accessible examination information to make informed decisions and communicate effectively with relevant stakeholders.</p>
+              </Reveal>
             </div>
-            <Reveal as="p" className="mt-8 font-medium text-[#2A0A5C]">There should be a clearer way to manage examination information.</Reveal>
-            {wide && <Reveal className="mt-8"><Photo image={IMG.peopleWide} className="max-h-[420px]" /></Reveal>}
+            <Reveal as="p" className="mt-10 text-center text-lg font-semibold text-[#2A0A5C]">There should be a clearer way to manage examination information.</Reveal>
           </div>
         </section>
 
         {/* 3 — What Loop Does Today */}
-        <section className="py-14 sm:py-20" style={{ background: TINT }} aria-labelledby="today-h">
+        <section className="relative py-16 sm:py-24" aria-labelledby="today-h">
           <div className="max-w-6xl mx-auto px-4 sm:px-6">
-            <Reveal><h2 id="today-h" className="text-2xl sm:text-3xl font-bold text-[#2A0A5C]">What You Can Do With Loop Today.</h2>
-            <p className="mt-4 max-w-2xl text-slate-600">Loop currently focuses on two examination-related capabilities. Here is what the product is being built to support.</p></Reveal>
-            <div className="mt-8 grid gap-5 md:grid-cols-2">
-              <Reveal as="article" delay={0} className="rounded-2xl bg-white border border-[#2A0A5C]/10 p-6 hover:-translate-y-1 hover:shadow-md">
-                <h3 className="font-semibold text-[#2A0A5C]">Entrance-Exam Leaderboard Dashboard</h3>
-                <p className="mt-2 text-sm text-slate-600">Loop provides a dashboard for viewing entrance-examination leaderboard information.</p>
-                <Screenshot image={IMG.leaderboard} className="mt-4" />
+            <SectionTitle eyebrow="What Loop does today" id="today-h" title="What You Can Do With Loop Today.">
+              <p>Loop currently focuses on two examination-related capabilities. Here is what the product is being built to support.</p>
+            </SectionTitle>
+            <div className="mt-10 grid gap-6 md:grid-cols-2">
+              <Reveal as="article" className="rounded-3xl bg-[#F6F5F8] p-5 sm:p-6 hover:-translate-y-1 hover:shadow-xl">
+                <div className="overflow-hidden rounded-2xl">
+                  {leaderboard ? <Screenshot image={IMG.leaderboard} /> : <LeaderboardArt className="w-full h-auto" />}
+                </div>
+                <div className="mt-5 flex items-start gap-4">
+                  <IconTile icon={Trophy} />
+                  <div>
+                    <h3 className="font-bold text-[#17082f] text-lg">Entrance-Exam Leaderboard Dashboard</h3>
+                    <p className="mt-1.5 text-sm text-slate-600 leading-relaxed">Loop provides a dashboard for viewing entrance-examination leaderboard information.</p>
+                  </div>
+                </div>
               </Reveal>
-              <Reveal as="article" delay={120} className="rounded-2xl bg-white border border-[#2A0A5C]/10 p-6 hover:-translate-y-1 hover:shadow-md">
-                <h3 className="font-semibold text-[#2A0A5C]">Scholarship CBT Exam Logistics</h3>
-                <p className="mt-2 text-sm text-slate-600">Loop supports the logistics of scholarship computer-based examinations.</p>
-                <Screenshot image={IMG.scholarshipCbt} className="mt-4" />
+              <Reveal as="article" delay={120} className="rounded-3xl bg-[#F6F5F8] p-5 sm:p-6 hover:-translate-y-1 hover:shadow-xl">
+                <div className="overflow-hidden rounded-2xl">
+                  {cbtShot ? <Screenshot image={IMG.scholarshipCbt} /> : <CbtArt className="w-full h-auto" />}
+                </div>
+                <div className="mt-5 flex items-start gap-4">
+                  <IconTile icon={MonitorCheck} />
+                  <div>
+                    <h3 className="font-bold text-[#17082f] text-lg">Scholarship CBT Exam Logistics</h3>
+                    <p className="mt-1.5 text-sm text-slate-600 leading-relaxed">Loop supports the logistics of scholarship computer-based examinations.</p>
+                  </div>
+                </div>
               </Reveal>
-              <Reveal as="article" delay={0} className="rounded-2xl bg-white border border-[#2A0A5C]/10 p-6 hover:-translate-y-1 hover:shadow-md">
-                <h3 className="font-semibold text-[#2A0A5C]">Built Around School Examination Needs</h3>
-                <p className="mt-2 text-sm text-slate-600">Loop was developed around a real school examination use case, rather than being presented as an all-purpose school management platform.</p>
+              <Reveal as="article" className="rounded-3xl bg-[#F6F5F8] p-6 sm:p-7 flex items-start gap-4 hover:-translate-y-1 hover:shadow-md">
+                <IconTile icon={Target} />
+                <div>
+                  <h3 className="font-bold text-[#17082f] text-lg">Built Around School Examination Needs</h3>
+                  <p className="mt-1.5 text-sm text-slate-600 leading-relaxed">Loop was developed around a real school examination use case, rather than being presented as an all-purpose school management platform.</p>
+                </div>
               </Reveal>
-              <Reveal as="article" delay={120} className="rounded-2xl bg-white border border-[#2A0A5C]/10 p-6 hover:-translate-y-1 hover:shadow-md">
-                <h3 className="font-semibold text-[#2A0A5C]">Currently in Testing</h3>
-                <p className="mt-2 text-sm text-slate-600">The current build is complete and undergoing testing. Schools can request a walkthrough to understand the product and its current capabilities.</p>
+              <Reveal as="article" delay={120} className="rounded-3xl bg-[#F6F5F8] p-6 sm:p-7 flex items-start gap-4 hover:-translate-y-1 hover:shadow-md">
+                <IconTile icon={FlaskConical} />
+                <div>
+                  <h3 className="font-bold text-[#17082f] text-lg">Currently in Testing</h3>
+                  <p className="mt-1.5 text-sm text-slate-600 leading-relaxed">The current build is complete and undergoing testing. Schools can request a walkthrough to understand the product and its current capabilities.</p>
+                </div>
               </Reveal>
             </div>
           </div>
         </section>
 
         {/* 4 — In Testing / Roadmap */}
-        <section className="py-14 sm:py-20" aria-labelledby="roadmap-h">
+        <section className="py-16 sm:py-24 bg-[#F6F5F8] rounded-[2rem] sm:rounded-[2.5rem] mx-3 sm:mx-6" aria-labelledby="roadmap-h">
           <div className="max-w-6xl mx-auto px-4 sm:px-6">
-            <Reveal><h2 id="roadmap-h" className="text-2xl sm:text-3xl font-bold text-[#2A0A5C]">Where Loop Is Today — And What’s Next.</h2></Reveal>
-            <div className="mt-8 grid gap-6 md:grid-cols-2">
-              <Reveal className="rounded-2xl border border-[#2A0A5C]/15 p-6">
-                <div className="flex items-center gap-3">
-                  <h3 className="font-semibold text-[#2A0A5C]">Currently in testing</h3>
+            <SectionTitle eyebrow="Product status" id="roadmap-h" title="Where Loop Is Today — And What’s Next." />
+            <div className="mt-10 grid gap-6 md:grid-cols-2">
+              <Reveal className="relative overflow-hidden rounded-3xl border border-[#B679F5]/30 bg-gradient-to-br from-[#F1E6FD] to-white p-6 sm:p-8 shadow-sm">
+                <div className="absolute -right-10 -top-10 w-36 h-36 rounded-full bg-[#B679F5]/15" aria-hidden="true" />
+                <div className="relative flex flex-wrap items-center gap-3">
+                  <h3 className="font-bold text-[#17082f] text-xl">Currently in testing</h3>
                   <span className="text-[11px] font-bold tracking-wider rounded-full px-2.5 py-1 bg-[#2A0A5C] text-white">IN TESTING</span>
                 </div>
-                <p className="mt-3 text-sm text-slate-600">The Loop build is complete and currently undergoing testing.</p>
-                <p className="mt-3 text-sm text-slate-600">The current product scope includes:</p>
-                <ul className="mt-2 list-disc pl-5 text-sm text-slate-700 space-y-1">
-                  <li>Entrance-exam leaderboard dashboard.</li>
-                  <li>Scholarship CBT examination logistics.</li>
+                <p className="relative mt-3 text-sm text-slate-600">The Loop build is complete and currently undergoing testing.</p>
+                <p className="relative mt-3 text-sm text-slate-600">The current product scope includes:</p>
+                <ul className="relative mt-3 space-y-2.5 text-sm text-slate-800">
+                  {['Entrance-exam leaderboard dashboard.', 'Scholarship CBT examination logistics.'].map((t) => (
+                    <li key={t} className="flex items-start gap-2.5"><CheckCircle2 className="w-5 h-5 mt-px text-[#7a3fd0] shrink-0" aria-hidden="true" />{t}</li>
+                  ))}
                 </ul>
               </Reveal>
-              <Reveal delay={140} className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-6">
-                <h3 className="font-semibold text-slate-700">Future development / roadmap</h3>
+              <Reveal delay={140} className="rounded-3xl border-2 border-dashed border-slate-300 bg-white p-6 sm:p-8">
+                <div className="flex items-center gap-3">
+                  <Sparkles className="w-5 h-5 text-slate-500" aria-hidden="true" />
+                  <h3 className="font-semibold text-slate-700 text-lg">Future development / roadmap</h3>
+                </div>
                 <p className="mt-3 text-sm text-slate-600">Loop’s future development may expand into additional school administration and examination workflows.</p>
                 <p className="mt-3 text-sm text-slate-600">The following are <strong>not</strong> confirmed live features:</p>
-                <ul className="mt-2 list-disc pl-5 text-sm text-slate-600 space-y-1">
-                  <li>Broader school administration.</li>
-                  <li>Fees and payment management.</li>
-                  <li>Attendance.</li>
-                  <li>Report cards.</li>
-                  <li>Admissions.</li>
-                  <li>Other academic and administrative modules.</li>
+                <ul className="mt-3 flex flex-wrap gap-2 text-[13px] text-slate-600">
+                  {['Broader school administration', 'Fees and payment management', 'Attendance', 'Report cards', 'Admissions', 'Other academic and administrative modules'].map((t) => (
+                    <li key={t} className="rounded-full border border-slate-300 bg-white px-3 py-1">{t}.</li>
+                  ))}
                 </ul>
               </Reveal>
             </div>
@@ -365,24 +462,26 @@ export default function Walkthrough() {
         </section>
 
         {/* 5 — How It Works */}
-        <section className="py-14 sm:py-20" style={{ background: TINT }} aria-labelledby="how-h">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6">
-            <Reveal><h2 id="how-h" className="text-2xl sm:text-3xl font-bold text-[#2A0A5C]">See How Loop Works for Your School.</h2></Reveal>
-            <ol className="mt-8 grid gap-5 md:grid-cols-3">
+        <section id="how" className="relative py-16 sm:py-24 overflow-hidden scroll-mt-20" aria-labelledby="how-h">
+                    <div className="relative max-w-6xl mx-auto px-4 sm:px-6">
+            <SectionTitle eyebrow="How it works" id="how-h" title="See How Loop Works for Your School." />
+            <ol className="relative mt-10 grid gap-6 md:grid-cols-3">
+              <div className="hidden md:block absolute left-[16%] right-[16%] top-[34px] border-t-2 border-dashed border-[#B679F5]/60" aria-hidden="true" />
               {[
-                { t: 'Request a Walkthrough', d: 'Complete the short enquiry form with your school’s details and contact information.' },
-                { t: 'Speak With Our Team', d: 'A KD Squares/Loop representative will contact you through WhatsApp or email within one working day.' },
-                { t: 'Explore the Current Product', d: 'Our team will arrange a walkthrough to demonstrate Loop’s existing entrance-exam leaderboard and scholarship CBT capabilities.' },
-              ].map((s, i) => (
-                <Reveal as="li" key={s.t} delay={i * 140} className="rounded-2xl bg-white border border-[#2A0A5C]/10 p-6 hover:-translate-y-1 hover:shadow-md">
-                  <span className="inline-flex w-9 h-9 items-center justify-center rounded-full bg-[#2A0A5C] text-white font-bold" aria-hidden="true">{i + 1}</span>
-                  <h3 className="mt-4 font-semibold text-[#2A0A5C]">{s.t}</h3>
-                  <p className="mt-2 text-sm text-slate-600">{s.d}</p>
+                { icon: FileText, t: 'Request a Walkthrough', d: 'Complete the short enquiry form with your school’s details and contact information.' },
+                { icon: MessageCircle, t: 'Speak With Our Team', d: 'A KD Squares/Loop representative will contact you through WhatsApp or email within one working day.' },
+                { icon: PlayCircle, t: 'Explore the Current Product', d: 'Our team will arrange a walkthrough to demonstrate Loop’s existing entrance-exam leaderboard and scholarship CBT capabilities.' },
+              ].map((st, i) => (
+                <Reveal as="li" key={st.t} delay={i * 140} className="relative rounded-3xl bg-[#F6F5F8] p-7 pt-10 hover:-translate-y-1 hover:shadow-lg text-center md:text-left">
+                  <span className="absolute -top-4 left-1/2 md:left-6 -translate-x-1/2 md:translate-x-0 inline-flex w-9 h-9 items-center justify-center rounded-full bg-[#2A0A5C] text-white font-bold ring-4 ring-white" aria-hidden="true">{i + 1}</span>
+                  <span className="inline-flex md:flex"><IconTile icon={st.icon} /></span>
+                  <h3 className="mt-4 font-bold text-[#17082f] text-xl">{st.t}</h3>
+                  <p className="mt-2 text-sm text-slate-600 leading-relaxed">{st.d}</p>
                 </Reveal>
               ))}
             </ol>
-            <Reveal className="mt-8">
-              <Cta location="how_it_works" arrow className="h-12 px-6">Request a Walkthrough</Cta>
+            <Reveal className="mt-10 flex justify-center">
+              <Cta location="how_it_works" arrow className="h-12 px-7 !rounded-full !bg-[#2A0A5C] !text-white hover:!bg-[#3a1478]">Request a Walkthrough</Cta>
             </Reveal>
           </div>
         </section>
@@ -397,33 +496,34 @@ export default function Walkthrough() {
         )}
 
         {/* 7 — Request a Walkthrough */}
-        <section id={FORM_ID} ref={formRef} className="py-14 sm:py-20 scroll-mt-16" aria-labelledby="form-h">
-          <div className="max-w-2xl mx-auto px-4 sm:px-6">
-            <Reveal><h2 id="form-h" className="text-2xl sm:text-3xl font-bold text-[#2A0A5C]">Let’s Show You What Loop Can Do for Your School.</h2>
+        <section id={FORM_ID} ref={formRef} className="relative py-16 sm:py-24 scroll-mt-20" aria-labelledby="form-h">
+                    <div className="relative max-w-2xl mx-auto px-4 sm:px-6">
+            <Reveal><Eyebrow>Request a walkthrough</Eyebrow><h2 id="form-h" className="mt-4 text-3xl sm:text-4xl font-extrabold text-[#17082f] tracking-tight leading-[1.15]">Let’s Show You What Loop Can Do for Your School.</h2>
             <p className="mt-4 text-slate-600">Interested in improving how your school handles entrance-examination information and scholarship CBT logistics?</p>
             <p className="mt-3 text-slate-600">Tell us a little about your school. Our team will contact you to arrange a walkthrough of the current Loop build.</p></Reveal>
             <Reveal delay={120} className="mt-6"><FormEmbed /></Reveal>
-            <p className="mt-4 text-sm text-slate-600">
+            <p className="mt-4 flex items-start gap-2 text-sm text-slate-600">
+              <ShieldCheck className="w-4 h-4 mt-0.5 shrink-0 text-[#7a3fd0]" aria-hidden="true" /><span>
               We will use this to contact you about a Loop walkthrough only. We will not share it. We will reply on WhatsApp or email within one working day.
               {W.privacyUrl && <> <a href={W.privacyUrl} className="underline underline-offset-4 text-[#2A0A5C] font-medium">See our Privacy Policy.</a></>}
-            </p>
+            </span></p>
           </div>
         </section>
 
         {/* 8 — FAQ */}
-        <section className="py-14 sm:py-20" style={{ background: TINT }} aria-labelledby="faq-h">
+        <section className="py-16 sm:py-24 bg-[#F6F5F8] rounded-[2rem] sm:rounded-[2.5rem] mx-3 sm:mx-6" aria-labelledby="faq-h">
           <div className="max-w-3xl mx-auto px-4 sm:px-6">
-            <Reveal><h2 id="faq-h" className="text-2xl sm:text-3xl font-bold text-[#2A0A5C]">Frequently Asked Questions.</h2></Reveal>
+            <Reveal className="text-center"><Eyebrow>FAQ</Eyebrow><h2 id="faq-h" className="mt-4 text-3xl sm:text-4xl font-extrabold text-[#17082f] tracking-tight leading-[1.15]">Frequently Asked Questions.</h2></Reveal>
             <div className="mt-8 space-y-3">
               {FAQS.map((f, i) => (
                 <Reveal key={f.q} delay={Math.min(i, 4) * 60}>
                 <details
-                  className="group rounded-xl bg-white border border-[#2A0A5C]/10 open:shadow-sm"
+                  className="group rounded-2xl bg-white border border-transparent open:border-[#B679F5]/40 open:shadow-md"
                   onToggle={(e) => { if ((e.currentTarget as HTMLDetailsElement).open) track('faq_open', { question: f.q }); }}
                 >
                   <summary className="cursor-pointer list-none flex items-center justify-between gap-4 px-5 py-4 font-semibold text-[#2A0A5C] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B679F5] rounded-xl">
                     {f.q}
-                    <span className="text-xl leading-none transition-transform group-open:rotate-45" aria-hidden="true">+</span>
+                    <span className="inline-flex w-8 h-8 shrink-0 items-center justify-center rounded-full bg-[#EFE2FD] text-[#6d2fc0] text-xl leading-none transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                   </summary>
                   <p className="px-5 pb-5 text-slate-600 text-sm leading-relaxed">{f.a}</p>
                 </details>
@@ -434,46 +534,62 @@ export default function Walkthrough() {
         </section>
 
         {/* 9 — Final CTA */}
-        <section className="relative overflow-hidden bg-[#2A0A5C] text-white py-14 sm:py-20" aria-labelledby="final-h">
-          <div className="absolute inset-0 pointer-events-none" aria-hidden="true" style={{ background: 'radial-gradient(60% 80% at 15% 100%, rgba(182,121,245,0.3), transparent 70%)' }} />
-          <div className={`relative max-w-6xl mx-auto px-4 sm:px-6 grid gap-8 items-center ${ctaPhoto ? 'md:grid-cols-2' : ''}`}>
-            <Reveal className={ctaPhoto ? '' : 'max-w-2xl'}>
-              <h2 id="final-h" className="text-2xl sm:text-3xl font-bold">See What Loop Can Do for Your School.</h2>
-              <p className="mt-4 text-white/85">Explore a focused approach to entrance-exam leaderboards and scholarship CBT logistics.</p>
-              <p className="mt-2 text-white/85">Request a walkthrough to see the current Loop build.</p>
-              <div className="mt-7 flex flex-col items-start gap-4">
-                <Cta location="final" arrow className="h-12 px-6 text-base">Request a Walkthrough</Cta>
-                {waLink() && <WhatsAppLink className="text-sm text-white/90">Have a question first? Chat with us on WhatsApp.</WhatsAppLink>}
-              </div>
-            </Reveal>
-            {ctaPhoto && <Reveal delay={150}><Photo image={IMG.peopleCta} className="max-h-[360px]" /></Reveal>}
+        <section className="px-3 sm:px-6 py-16 sm:py-24" aria-labelledby="final-h">
+          <div className="relative overflow-hidden max-w-6xl mx-auto rounded-[2rem] sm:rounded-[2.5rem] bg-gradient-to-br from-[#2A0A5C] via-[#5b21b6] to-[#8a46de] text-white">
+            <MeshRing className="absolute -right-20 -bottom-24 w-80 sm:w-[28rem] opacity-40 pointer-events-none" color="#fff" />
+            <div className="absolute -left-20 -top-20 w-72 h-72 rounded-full bg-[#B679F5]/30 blur-3xl pointer-events-none" aria-hidden="true" />
+            <div className={`relative grid gap-8 items-center px-6 sm:px-12 py-12 sm:py-16 ${ctaPhoto ? 'md:grid-cols-2' : 'md:grid-cols-[1.2fr_1fr]'}`}>
+              <Reveal>
+                <h2 id="final-h" className="text-3xl sm:text-4xl font-extrabold tracking-tight leading-[1.15]">See What Loop Can Do for Your School.</h2>
+                <p className="mt-4 text-white/85">Explore a focused approach to entrance-exam leaderboards and scholarship CBT logistics.</p>
+                <p className="mt-2 text-white/85">Request a walkthrough to see the current Loop build.</p>
+                <div className="mt-8 flex flex-col items-start gap-4">
+                  <Cta location="final" arrow className="h-12 px-7 text-base !rounded-full">Request a Walkthrough</Cta>
+                  {waLink() && <WhatsAppLink className="text-sm text-white/90">Have a question first? Chat with us on WhatsApp.</WhatsAppLink>}
+                </div>
+              </Reveal>
+              <Reveal delay={150}>
+                {ctaPhoto ? <Photo image={IMG.peopleCta} className="max-h-[360px] border border-white/20 shadow-2xl" /> : <HeroArt className="w-full h-auto max-w-[360px] mx-auto" />}
+              </Reveal>
+            </div>
           </div>
         </section>
       </main>
 
       {/* 10 — Footer */}
-      <footer className="bg-white border-t border-slate-200 pt-10 pb-28 md:pb-10">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 grid gap-8 md:grid-cols-2">
-          <div>
-            <img src="/brand/loop-logo.png" alt="Loop" width={86} height={32} loading="lazy" className="h-8 w-auto" />
-            <p className="mt-3 text-sm text-slate-600">An examination-focused digital solution by KD Squares.</p>
-            {W.legalName && <p className="mt-1 text-sm text-slate-500">{W.legalName}</p>}
+      <footer className="px-3 sm:px-6 pb-24 md:pb-6">
+        <div className="relative overflow-hidden max-w-6xl mx-auto rounded-[2rem] sm:rounded-[2.5rem] bg-[#0f0524] text-white pt-12 sm:pt-16">
+          <div className="px-6 sm:px-12 grid gap-10 md:grid-cols-[1.4fr_1fr_1fr]">
+            <div>
+              <span className="inline-flex items-center gap-2.5">
+                <img src="/brand/loop-mark.png" alt="" width={36} height={36} className="w-9 h-9 rounded-lg" />
+                <span className="text-xl font-bold">Loop</span>
+              </span>
+              <p className="mt-4 max-w-sm text-sm text-white/70 leading-relaxed">An examination-focused digital solution by KD Squares. Currently in testing.</p>
+              {W.legalName && <p className="mt-2 text-sm text-white/55">{W.legalName}</p>}
+            </div>
+            <div className="text-sm space-y-2">
+              <p className="font-semibold text-white">Product</p>
+              <p><a href="#how" className="text-white/70 hover:text-white">How it works</a></p>
+              <p><button type="button" onClick={() => { track('cta_click', { location: 'footer' }); scrollToForm(); }} className="text-white/70 hover:text-white">Request a walkthrough</button></p>
+            </div>
+            <div className="text-sm text-white/70 space-y-2">
+              <p className="font-semibold text-white">Contact</p>
+              <p>{W.address}</p>
+              <p><a href={W.website} className="underline underline-offset-4 hover:text-white">{W.website}</a></p>
+              {W.phone && <p>Phone: <a href={`tel:${W.phone.replace(/\s/g, '')}`} className="underline underline-offset-4">{W.phone}</a></p>}
+              {W.whatsappNumber && <p>WhatsApp: <a href={waLink()} target="_blank" rel="noopener noreferrer" onClick={() => track('whatsapp_click', { location: 'footer' })} className="underline underline-offset-4">+{W.whatsappNumber.replace(/\D/g, '')}</a></p>}
+              {W.email && <p>Email: <a href={`mailto:${W.email}`} className="underline underline-offset-4">{W.email}</a></p>}
+            </div>
           </div>
-          <div className="text-sm text-slate-600 space-y-1.5">
-            <p className="font-semibold text-[#2A0A5C]">Contact</p>
-            <p>{W.address}</p>
-            <p><a href={W.website} className="underline underline-offset-4 hover:no-underline">{W.website}</a></p>
-            {W.phone && <p>Phone: <a href={`tel:${W.phone.replace(/\s/g, '')}`} className="underline underline-offset-4">{W.phone}</a></p>}
-            {W.whatsappNumber && <p>WhatsApp: <a href={waLink()} target="_blank" rel="noopener noreferrer" onClick={() => track('whatsapp_click', { location: 'footer' })} className="underline underline-offset-4">+{W.whatsappNumber.replace(/\D/g, '')}</a></p>}
-            {W.email && <p>Email: <a href={`mailto:${W.email}`} className="underline underline-offset-4">{W.email}</a></p>}
+          <div className="px-6 sm:px-12 mt-10 pt-6 border-t border-white/10 flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between text-xs text-white/55">
+            <span>&copy; 2026 Loop. All rights reserved.</span>
+            <span className="flex gap-5">
+              {W.privacyUrl && <a href={W.privacyUrl} className="hover:text-white underline underline-offset-4">Privacy Policy</a>}
+              {W.termsUrl && <a href={W.termsUrl} className="hover:text-white underline underline-offset-4">Terms of Service</a>}
+            </span>
           </div>
-        </div>
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 mt-8 pt-6 border-t border-slate-200 flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between text-sm text-slate-500">
-          <span>&copy; 2026 Loop. All rights reserved.</span>
-          <span className="flex gap-5">
-            {W.privacyUrl && <a href={W.privacyUrl} className="hover:text-[#2A0A5C] underline underline-offset-4">Privacy Policy</a>}
-            {W.termsUrl && <a href={W.termsUrl} className="hover:text-[#2A0A5C] underline underline-offset-4">Terms of Service</a>}
-          </span>
+          <p className="select-none text-center font-extrabold leading-[0.8] tracking-tight text-[26vw] sm:text-[17rem] mt-6 -mb-[0.12em] bg-gradient-to-b from-white/90 to-white/5 bg-clip-text text-transparent" aria-hidden="true">Loop</p>
         </div>
       </footer>
 

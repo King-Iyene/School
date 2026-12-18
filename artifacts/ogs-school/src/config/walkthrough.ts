@@ -35,6 +35,8 @@ export const WALKTHROUGH_IMAGES = {
   leaderboard: { src: '/walkthrough/leaderboard.webp', alt: 'Loop entrance-exam leaderboard dashboard showing ranked candidates' },
   /** Genuine screenshot of the scholarship CBT dashboard (feature 2). */
   scholarshipCbt: { src: '/walkthrough/scholarship-cbt.webp', alt: 'Loop scholarship CBT examination dashboard' },
+  /** Optional hero photo (portrait or square works best): a Black Nigerian school leader / students. Replaces the hero graphic. */
+  peopleHero: { src: '/walkthrough/people-hero.webp', alt: 'Nigerian school leaders and students at a private secondary school' },
   /** Optional photo of Nigerian school leaders / students, wide format (problem section). */
   peopleWide: { src: '/walkthrough/people-wide.webp', alt: 'Nigerian school administrators reviewing examination information together' },
   /** Optional photo for the closing call to action. */
