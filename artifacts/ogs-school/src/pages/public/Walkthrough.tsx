@@ -211,6 +211,7 @@ export default function Walkthrough() {
   const [pastHero, setPastHero] = useState(false);
   const [formInView, setFormInView] = useState(false);
   const [showTop, setShowTop] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
   const barRef = useRef<HTMLDivElement>(null);
   const leaderboard = useImageInfo(IMG.leaderboard.src);
   const heroPhoto = useImageInfo(IMG.peopleHero.src);
@@ -250,6 +251,7 @@ export default function Walkthrough() {
       const doc = document.documentElement;
       const total = doc.scrollHeight - window.innerHeight;
       setShowTop(window.scrollY > 700);
+      setScrolled(window.scrollY > 24);
       if (total <= 0) return;
       const pct = (window.scrollY / total) * 100;
       if (!raf) {
@@ -284,19 +286,24 @@ export default function Walkthrough() {
       </div>
 
       {/* 0 — Header: floating pill */}
-      <header className="sticky top-0 z-40 px-3 sm:px-6 pt-2 sm:pt-3">
-        <div className="max-w-6xl mx-auto h-14 rounded-full bg-white/80 backdrop-blur-xl border border-[#2A0A5C]/10 shadow-sm shadow-[#2A0A5C]/5 pl-5 pr-2 flex items-center justify-between">
-          <img src="/brand/loop-logo.png" alt="Loop" width={86} height={32} className="h-8 w-auto" />
-          <Cta location="header" className="h-10 px-5 text-sm !rounded-full">Request a Walkthrough</Cta>
+      <header className="fixed top-0 inset-x-0 z-40 px-3 sm:px-6 pt-2 sm:pt-3 pointer-events-none">
+        <div className={`pointer-events-auto mx-auto h-14 rounded-full flex items-center justify-between pl-5 pr-2 transition-all duration-300 motion-reduce:transition-none ${scrolled ? 'max-w-4xl bg-white/85 backdrop-blur-xl border border-[#2A0A5C]/10 shadow-lg shadow-[#2A0A5C]/10' : 'max-w-6xl bg-white/40 backdrop-blur-md border border-white/60'}`}>
+          <a href="#main" onClick={(e) => { e.preventDefault(); window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }} aria-label="Loop — back to top" className="flex items-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B679F5]">
+            <img src="/brand/loop-logo.png" alt="Loop" width={86} height={32} className="h-8 w-auto" />
+          </a>
+          <div className="flex items-center gap-3">
+            <span className="hidden md:inline-flex items-center gap-1.5 text-xs font-medium text-[#2A0A5C]/70"><span className="w-1.5 h-1.5 rounded-full bg-[#B679F5] animate-pulse" aria-hidden="true" />Currently in testing</span>
+            <Cta location="header" arrow className="h-10 px-5 text-sm !rounded-full !bg-[#2A0A5C] !text-white hover:!bg-[#3a1478]">Request a Walkthrough</Cta>
+          </div>
         </div>
       </header>
 
-      <main id="main" className="-mt-[4.2rem] sm:-mt-[4.6rem]">
+      <main id="main">
         {/* 1 — Hero */}
-        <section ref={heroRef} className="px-3 sm:px-6 pt-0">
-          <div className="relative overflow-hidden rounded-[2rem] sm:rounded-[2.5rem] pt-28 sm:pt-36 pb-12 sm:pb-16 text-center" style={{ background: 'linear-gradient(180deg, #ffffff 0%, #F6EEFE 30%, #E4CFFB 72%, #CFA9F8 100%)' }}>
-            <MeshRing className="absolute -left-24 top-24 w-96 opacity-70 pointer-events-none hidden sm:block animate-brand-float-slow motion-reduce:animate-none" />
-            <MeshRing className="absolute -right-24 top-24 w-96 opacity-70 pointer-events-none hidden sm:block animate-brand-float-slow motion-reduce:animate-none" />
+        <section ref={heroRef}>
+          <div className="relative overflow-hidden min-h-[100svh] flex flex-col justify-center pt-28 sm:pt-32 pb-12 sm:pb-16 text-center" style={{ background: 'linear-gradient(180deg, #ffffff 0%, #F6EEFE 30%, #E4CFFB 72%, #CFA9F8 100%)' }}>
+            <MeshRing className="absolute -left-16 lg:left-4 top-28 w-96 opacity-70 pointer-events-none hidden sm:block animate-brand-float-slow motion-reduce:animate-none" />
+            <MeshRing className="absolute -right-16 lg:right-4 top-28 w-96 opacity-70 pointer-events-none hidden sm:block animate-brand-float-slow motion-reduce:animate-none" />
             <div className="absolute left-1/2 -translate-x-1/2 top-40 w-[34rem] h-[22rem] rounded-full bg-[#B679F5]/25 blur-3xl pointer-events-none" aria-hidden="true" />
             <div className="relative max-w-4xl mx-auto px-5">
               <Reveal as="div"><Eyebrow>Examination management for Nigerian schools</Eyebrow></Reveal>
@@ -557,9 +564,10 @@ export default function Walkthrough() {
       </main>
 
       {/* 10 — Footer */}
-      <footer className="px-3 sm:px-6 pb-24 md:pb-6">
-        <div className="relative overflow-hidden max-w-6xl mx-auto rounded-[2rem] sm:rounded-[2.5rem] bg-[#0f0524] text-white pt-12 sm:pt-16">
-          <div className="px-6 sm:px-12 grid gap-10 md:grid-cols-[1.4fr_1fr_1fr]">
+      <footer className="relative overflow-hidden bg-[#0f0524] text-white min-h-[100svh] flex flex-col pb-20 md:pb-0">
+        <div className="absolute inset-0 pointer-events-none" aria-hidden="true" style={{ background: 'radial-gradient(55% 45% at 50% 100%, rgba(182,121,245,0.28), transparent 70%)' }} />
+        <div className="relative flex-1 flex flex-col w-full pt-28 sm:pt-32">
+          <div className="max-w-6xl w-full mx-auto px-6 sm:px-10 grid gap-10 md:grid-cols-[1.4fr_1fr_1fr]">
             <div>
               <span className="inline-flex items-center gap-2.5">
                 <img src="/brand/loop-mark.png" alt="" width={36} height={36} className="w-9 h-9 rounded-lg" />
@@ -582,14 +590,14 @@ export default function Walkthrough() {
               {W.email && <p>Email: <a href={`mailto:${W.email}`} className="underline underline-offset-4">{W.email}</a></p>}
             </div>
           </div>
-          <div className="px-6 sm:px-12 mt-10 pt-6 border-t border-white/10 flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between text-xs text-white/55">
+          <div className="max-w-6xl w-full mx-auto px-6 sm:px-10 mt-12 pt-6 border-t border-white/10 flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between text-xs text-white/55">
             <span>&copy; 2026 Loop. All rights reserved.</span>
             <span className="flex gap-5">
               {W.privacyUrl && <a href={W.privacyUrl} className="hover:text-white underline underline-offset-4">Privacy Policy</a>}
               {W.termsUrl && <a href={W.termsUrl} className="hover:text-white underline underline-offset-4">Terms of Service</a>}
             </span>
           </div>
-          <p className="select-none text-center font-extrabold leading-[0.8] tracking-tight text-[26vw] sm:text-[17rem] mt-6 -mb-[0.12em] bg-gradient-to-b from-white/90 to-white/5 bg-clip-text text-transparent" aria-hidden="true">Loop</p>
+          <p className="select-none text-center font-extrabold leading-none tracking-tight text-[34vw] sm:text-[24vw] mt-auto pt-10 -mb-[0.2em] bg-gradient-to-b from-white/90 to-white/5 bg-clip-text text-transparent" aria-hidden="true">Loop</p>
         </div>
       </footer>
 
