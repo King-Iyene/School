@@ -276,9 +276,9 @@ function AppContent() {
     return null;
   }
 
-  if (path === '/landing') { navigate('/home'); return null; }
+  if (path === '/walkthrough') { navigate('/landing'); return null; }
 
-  const publicPaths = ['/apply', '/admission', '/admission-payment', '/schedule-exam', '/application-status', '/home', '/onboarding', '/walkthrough'];
+  const publicPaths = ['/apply', '/admission', '/admission-payment', '/schedule-exam', '/application-status', '/home', '/onboarding', '/landing'];
   if (publicPaths.includes(path)) {
     if (path === '/apply') { navigate('/admission'); return null; }
     if (path === '/admission') return <div className="force-light"><AdmissionForm /></div>;
@@ -287,7 +287,7 @@ function AppContent() {
     if (path === '/application-status') return <div className="force-light"><ApplicationStatus /></div>;
     if (path === '/home') return <div className="force-light"><Landing /></div>;
     if (path === '/onboarding') return <div className="force-light"><Onboarding /></div>;
-    if (path === '/walkthrough') return <div className="force-light"><Walkthrough /></div>;
+    if (path === '/landing') return <div className="force-light"><Walkthrough /></div>;
   }
 
   if (path === '/' && !user) return <div className="force-light"><Landing /></div>;
