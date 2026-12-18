@@ -12,6 +12,7 @@ import { useTenantSettings } from './context/TenantContext';
 import { useLocation, navigate, isElectron } from './components/hooks/useLocation';
 
 import Landing from './pages/public/Landing';
+import Walkthrough from './pages/public/Walkthrough';
 import Onboarding from './pages/public/Onboarding';
 import SaasAdminDashboard from './pages/saas-admin/SaasAdminDashboard';
 import Billing from './pages/billing/Billing';
@@ -277,7 +278,7 @@ function AppContent() {
 
   if (path === '/landing') { navigate('/home'); return null; }
 
-  const publicPaths = ['/apply', '/admission', '/admission-payment', '/schedule-exam', '/application-status', '/home', '/onboarding'];
+  const publicPaths = ['/apply', '/admission', '/admission-payment', '/schedule-exam', '/application-status', '/home', '/onboarding', '/walkthrough'];
   if (publicPaths.includes(path)) {
     if (path === '/apply') { navigate('/admission'); return null; }
     if (path === '/admission') return <div className="force-light"><AdmissionForm /></div>;
@@ -286,6 +287,7 @@ function AppContent() {
     if (path === '/application-status') return <div className="force-light"><ApplicationStatus /></div>;
     if (path === '/home') return <div className="force-light"><Landing /></div>;
     if (path === '/onboarding') return <div className="force-light"><Onboarding /></div>;
+    if (path === '/walkthrough') return <div className="force-light"><Walkthrough /></div>;
   }
 
   if (path === '/' && !user) return <div className="force-light"><Landing /></div>;
