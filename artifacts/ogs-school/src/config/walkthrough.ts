@@ -13,7 +13,11 @@ export const WALKTHROUGH = {
   /** Registered company name. Leave empty until confirmed — the footer then shows "KD Squares" only. */
   legalName: '',
   /** URL the walkthrough form is embedded from (shown in an iframe). Empty shows a placeholder. */
-  formEmbedUrl: '',
+  formEmbedUrl: 'https://api.leadconnectorhq.com/widget/form/iGxlDnxzpMrgVajc5xKL',
+  /** Starting height (px) of the form iframe; LeadConnector's embed script resizes it to fit. */
+  formEmbedHeight: 801,
+  /** LeadConnector's embed helper (auto-resizes the iframe, handles consent). Empty to skip. */
+  formEmbedScript: 'https://link.msgsndr.com/js/form_embed.js',
   /** Google Tag Manager container id, e.g. "GTM-XXXXXXX". GA4, Meta Pixel and Conversions API are configured inside GTM. */
   gtmId: '',
   /** Legal pages, linked from the form notice and footer when set. */

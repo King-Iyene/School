@@ -167,6 +167,7 @@ function GlassChip({ icon: Icon, title, sub, className = '' }: { icon: React.Com
 function FormEmbed() {
   const wrap = useRef<HTMLDivElement>(null);
   const started = useRef(false);
+  const submitted = useRef(false);
 
   // The form is a third-party iframe, so "form_start" is detected when focus moves into it.
   useEffect(() => {
@@ -184,6 +185,35 @@ function FormEmbed() {
     return () => window.removeEventListener('blur', onBlur);
   }, []);
 
+  // LeadConnector's helper script auto-resizes the iframe to fit the form.
+  useEffect(() => {
+    if (!W.formEmbedUrl || !W.formEmbedScript) return;
+    if (document.querySelector(`script[src="${W.formEmbedScript}"]`)) return;
+    const sc = document.createElement('script');
+    sc.src = W.formEmbedScript;
+    sc.async = true;
+    document.body.appendChild(sc);
+  }, []);
+
+  // Best-effort submit detection: the form posts messages to this window; report the first one that looks like a submission.
+  useEffect(() => {
+    if (!W.formEmbedUrl) return;
+    let origin = '';
+    try { origin = new URL(W.formEmbedUrl).origin; } catch { return; }
+    const onMsg = (e: MessageEvent) => {
+      if (e.origin !== origin || submitted.current) return;
+      let text = '';
+      try { text = typeof e.data === 'string' ? e.data : JSON.stringify(e.data); } catch { return; }
+      if (/form[-_ ]?submit|submitted|submission/i.test(text) && !/error|invalid/i.test(text)) {
+        submitted.current = true;
+        track('form_submit');
+        track('generate_lead', { form: 'walkthrough' });
+      }
+    };
+    window.addEventListener('message', onMsg);
+    return () => window.removeEventListener('message', onMsg);
+  }, []);
+
   if (!W.formEmbedUrl) {
     return (
       <div className="rounded-2xl border-2 border-dashed border-[#B679F5]/60 bg-white p-8 text-center text-slate-600">
@@ -192,14 +222,26 @@ function FormEmbed() {
       </div>
     );
   }
+  const formId = W.formEmbedUrl.split('/').pop() || 'walkthrough';
   return (
-    <div ref={wrap} className="rounded-2xl bg-white border border-[#2A0A5C]/10 shadow-lg overflow-hidden">
+    <div ref={wrap} className="rounded-3xl bg-white border border-[#2A0A5C]/10 shadow-xl shadow-[#2A0A5C]/10 overflow-hidden p-1 sm:p-2">
       <iframe
+        id={`inline-${formId}`}
         title="Request a Loop walkthrough"
         src={W.formEmbedUrl}
         loading="lazy"
-        className="w-full border-0"
-        style={{ minHeight: 640 }}
+        className="w-full border-0 rounded-2xl block"
+        style={{ minHeight: W.formEmbedHeight, height: W.formEmbedHeight }}
+        data-layout="{'id':'INLINE'}"
+        data-trigger-type="alwaysShow"
+        data-activation-type="alwaysActivated"
+        data-deactivation-type="neverDeactivate"
+        data-form-name="Loop Landing Page form"
+        data-height={W.formEmbedHeight}
+        data-layout-iframe-id={`inline-${formId}`}
+        data-form-id={formId}
+        data-cookie-consent="true"
+        data-cookie-consent-provider="auto"
       />
     </div>
   );
@@ -291,8 +333,7 @@ export default function Walkthrough() {
           <a href="#main" onClick={(e) => { e.preventDefault(); window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }} aria-label="Loop — back to top" className="flex items-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B679F5]">
             <img src="/brand/loop-logo.png" alt="Loop" width={86} height={32} className="h-8 w-auto" />
           </a>
-          <div className="flex items-center gap-3">
-            <span className="hidden md:inline-flex items-center gap-1.5 text-xs font-medium text-[#2A0A5C]/70"><span className="w-1.5 h-1.5 rounded-full bg-[#B679F5] animate-pulse" aria-hidden="true" />Currently in testing</span>
+          <div className="flex items-center">
             <Cta location="header" arrow className="h-10 px-5 text-sm !rounded-full !bg-[#2A0A5C] !text-white hover:!bg-[#3a1478]">Request a Walkthrough</Cta>
           </div>
         </div>
@@ -564,9 +605,9 @@ export default function Walkthrough() {
       </main>
 
       {/* 10 — Footer */}
-      <footer className="relative overflow-hidden bg-[#0f0524] text-white min-h-[100svh] flex flex-col pb-20 md:pb-0">
+      <footer className="relative overflow-hidden bg-[#0f0524] text-white flex flex-col pb-20 md:pb-0">
         <div className="absolute inset-0 pointer-events-none" aria-hidden="true" style={{ background: 'radial-gradient(55% 45% at 50% 100%, rgba(182,121,245,0.28), transparent 70%)' }} />
-        <div className="relative flex-1 flex flex-col w-full pt-28 sm:pt-32">
+        <div className="relative flex-1 flex flex-col w-full pt-14 sm:pt-20">
           <div className="max-w-6xl w-full mx-auto px-6 sm:px-10 grid gap-10 md:grid-cols-[1.4fr_1fr_1fr]">
             <div>
               <span className="inline-flex items-center gap-2.5">
@@ -597,7 +638,7 @@ export default function Walkthrough() {
               {W.termsUrl && <a href={W.termsUrl} className="hover:text-white underline underline-offset-4">Terms of Service</a>}
             </span>
           </div>
-          <p className="select-none text-center font-extrabold leading-none tracking-tight text-[34vw] sm:text-[24vw] mt-auto pt-10 -mb-[0.2em] bg-gradient-to-b from-white/90 to-white/5 bg-clip-text text-transparent" aria-hidden="true">Loop</p>
+          <p className="select-none text-center font-extrabold leading-none tracking-tight text-[30vw] sm:text-[17vw] mt-10 -mb-[0.2em] bg-gradient-to-b from-white/90 to-white/5 bg-clip-text text-transparent" aria-hidden="true">Loop</p>
         </div>
       </footer>
 
