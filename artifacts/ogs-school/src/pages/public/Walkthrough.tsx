@@ -167,6 +167,7 @@ function GlassChip({ icon: Icon, title, sub, className = '' }: { icon: React.Com
 function FormEmbed() {
   const wrap = useRef<HTMLDivElement>(null);
   const started = useRef(false);
+  const submitted = useRef(false);
 
   // The form is a third-party iframe, so "form_start" is detected when focus moves into it.
   useEffect(() => {
@@ -184,6 +185,35 @@ function FormEmbed() {
     return () => window.removeEventListener('blur', onBlur);
   }, []);
 
+  // LeadConnector's helper script auto-resizes the iframe to fit the form.
+  useEffect(() => {
+    if (!W.formEmbedUrl || !W.formEmbedScript) return;
+    if (document.querySelector(`script[src="${W.formEmbedScript}"]`)) return;
+    const sc = document.createElement('script');
+    sc.src = W.formEmbedScript;
+    sc.async = true;
+    document.body.appendChild(sc);
+  }, []);
+
+  // Best-effort submit detection: the form posts messages to this window; report the first one that looks like a submission.
+  useEffect(() => {
+    if (!W.formEmbedUrl) return;
+    let origin = '';
+    try { origin = new URL(W.formEmbedUrl).origin; } catch { return; }
+    const onMsg = (e: MessageEvent) => {
+      if (e.origin !== origin || submitted.current) return;
+      let text = '';
+      try { text = typeof e.data === 'string' ? e.data : JSON.stringify(e.data); } catch { return; }
+      if (/form[-_ ]?submit|submitted|submission/i.test(text) && !/error|invalid/i.test(text)) {
+        submitted.current = true;
+        track('form_submit');
+        track('generate_lead', { form: 'walkthrough' });
+      }
+    };
+    window.addEventListener('message', onMsg);
+    return () => window.removeEventListener('message', onMsg);
+  }, []);
+
   if (!W.formEmbedUrl) {
     return (
       <div className="rounded-2xl border-2 border-dashed border-[#B679F5]/60 bg-white p-8 text-center text-slate-600">
@@ -192,14 +222,26 @@ function FormEmbed() {
       </div>
     );
   }
+  const formId = W.formEmbedUrl.split('/').pop() || 'walkthrough';
   return (
-    <div ref={wrap} className="rounded-2xl bg-white border border-[#2A0A5C]/10 shadow-lg overflow-hidden">
+    <div ref={wrap} className="rounded-3xl bg-white border border-[#2A0A5C]/10 shadow-xl shadow-[#2A0A5C]/10 overflow-hidden p-1 sm:p-2">
       <iframe
+        id={`inline-${formId}`}
         title="Request a Loop walkthrough"
         src={W.formEmbedUrl}
         loading="lazy"
-        className="w-full border-0"
-        style={{ minHeight: 640 }}
+        className="w-full border-0 rounded-2xl block"
+        style={{ minHeight: W.formEmbedHeight, height: W.formEmbedHeight }}
+        data-layout="{'id':'INLINE'}"
+        data-trigger-type="alwaysShow"
+        data-activation-type="alwaysActivated"
+        data-deactivation-type="neverDeactivate"
+        data-form-name="Loop Landing Page form"
+        data-height={W.formEmbedHeight}
+        data-layout-iframe-id={`inline-${formId}`}
+        data-form-id={formId}
+        data-cookie-consent="true"
+        data-cookie-consent-provider="auto"
       />
     </div>
   );
