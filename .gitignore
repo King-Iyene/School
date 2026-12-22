@@ -51,3 +51,8 @@ Thumbs.db
 # Supabase migration: connection strings and dumps (contain passwords / user data)
 .migration-urls
 migration-dump/
+
+# Local environment files hold secrets: never commit them
+.env
+.env.*
+!.env.example
